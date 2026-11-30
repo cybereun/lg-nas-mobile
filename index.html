@@ -1,0 +1,1368 @@
+<!doctype html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <meta name="theme-color" content="#A50034" />
+  <meta name="mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="default" />
+  <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate" />
+  <title>LG NAS Mobile (NC5)</title>
+  <link rel="manifest" href="/nas/manifest.json?v=2" />
+  <link rel="icon" type="image/png" href="/nas/icon-192.png" />
+  <link rel="apple-touch-icon" href="/nas/icon-192.png" />
+  <style>
+    :root {
+      --bg: #F8FAFC;
+      --surface: #FFFFFF;
+      --surface-2: #F1F5F9;
+      --border: #E2E8F0;
+      --text: #0F172A;
+      --muted: #64748B;
+      --accent: #A50034;
+      --accent-soft: #FFF1F2;
+      --accent-hover: #88002B;
+      --blue: #2563EB;
+      --green: #059669;
+      --amber: #D97706;
+      --danger: #DC2626;
+      --shadow: 0 2px 10px rgba(15, 23, 42, 0.06);
+      --radius: 14px;
+    }
+    html.dark {
+      --bg: #0B1120;
+      --surface: #111827;
+      --surface-2: #1E293B;
+      --border: #263244;
+      --text: #F8FAFC;
+      --muted: #94A3B8;
+      --accent: #E11D48;
+      --accent-soft: rgba(225, 29, 72, 0.14);
+      --accent-hover: #BE123C;
+      --shadow: 0 4px 16px rgba(0, 0, 0, 0.35);
+    }
+    * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+    body {
+      margin: 0;
+      font-family: 'Pretendard', -apple-system, BlinkMacSystemFont, 'Malgun Gothic', 'Segoe UI', sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      min-height: 100dvh;
+      overflow-x: hidden;
+    }
+    button, input, select { font-family: inherit; }
+    .hidden { display: none !important; }
+
+    /* Login Screen */
+    #login-view {
+      min-height: 100dvh;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 20px;
+      background: radial-gradient(circle at top right, var(--accent-soft), transparent 55%), var(--bg);
+    }
+    .login-card {
+      width: 100%;
+      max-width: 400px;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 22px;
+      padding: 32px 26px;
+      box-shadow: var(--shadow);
+    }
+    .login-logo {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      margin-bottom: 22px;
+    }
+    .login-logo img { width: 48px; height: 48px; border-radius: 12px; }
+    .login-logo h1 { margin: 0; font-size: 20px; font-weight: 800; }
+    .login-logo p { margin: 2px 0 0; font-size: 12px; color: var(--muted); }
+    .field { margin-bottom: 14px; }
+    .field label { display: block; font-size: 12px; font-weight: 700; color: var(--muted); margin-bottom: 6px; }
+    .field input {
+      width: 100%;
+      padding: 12px 14px;
+      border-radius: 12px;
+      border: 1px solid var(--border);
+      background: var(--surface-2);
+      color: var(--text);
+      font-size: 15px;
+      outline: none;
+    }
+    .field input:focus { border-color: var(--accent); background: var(--surface); }
+    .btn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+      padding: 10px 14px;
+      border-radius: 11px;
+      border: 1px solid var(--border);
+      background: var(--surface);
+      color: var(--text);
+      font-size: 13px;
+      font-weight: 700;
+      cursor: pointer;
+      transition: transform .08s, background .15s;
+    }
+    .btn:active { transform: scale(0.97); }
+    .btn-primary { background: var(--accent); color: #fff; border-color: var(--accent); }
+    .btn-primary:hover { background: var(--accent-hover); }
+    .btn-danger { background: var(--danger); color: #fff; border-color: var(--danger); }
+    .btn-ghost { background: var(--surface-2); border-color: transparent; }
+    .btn-block { width: 100%; padding: 13px; font-size: 15px; }
+    .err-box {
+      margin-top: 12px;
+      padding: 10px 12px;
+      border-radius: 10px;
+      background: #FEE2E2;
+      color: #991B1B;
+      font-size: 13px;
+      font-weight: 600;
+    }
+
+    /* Main Shell (Responsive: Sidebar on Tablet/PC, Bottom Bar on Phone) */
+    #app-view {
+      display: flex;
+      min-height: 100dvh;
+    }
+    .sidebar {
+      width: 248px;
+      flex-shrink: 0;
+      position: sticky;
+      top: 0;
+      height: 100dvh;
+      background: var(--surface);
+      border-right: 1px solid var(--border);
+      display: flex;
+      flex-direction: column;
+      padding: 18px 14px;
+      gap: 8px;
+    }
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      padding: 4px 6px 14px;
+      border-bottom: 1px solid var(--border);
+      margin-bottom: 6px;
+    }
+    .brand img { width: 36px; height: 36px; border-radius: 10px; }
+    .brand-title { font-size: 15px; font-weight: 800; line-height: 1.2; }
+    .brand-sub { font-size: 11px; color: var(--muted); }
+    .nav-btn {
+      width: 100%;
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      padding: 11px 14px;
+      border-radius: 12px;
+      border: none;
+      background: transparent;
+      color: var(--muted);
+      font-size: 14px;
+      font-weight: 700;
+      cursor: pointer;
+      text-align: left;
+    }
+    .nav-btn.active {
+      background: var(--accent-soft);
+      color: var(--accent);
+    }
+    .nav-spacer { flex: 1; }
+    .user-chip {
+      padding: 10px 12px;
+      border-radius: 12px;
+      background: var(--surface-2);
+      font-size: 12px;
+      color: var(--muted);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+    }
+
+    .main-col {
+      flex: 1;
+      min-width: 0;
+      display: flex;
+      flex-direction: column;
+      padding-bottom: 24px;
+    }
+    .topbar {
+      position: sticky;
+      top: 0;
+      z-index: 20;
+      background: rgba(248, 250, 252, 0.88);
+      backdrop-filter: blur(12px);
+      border-bottom: 1px solid var(--border);
+      padding: 12px 18px;
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      flex-wrap: wrap;
+    }
+    html.dark .topbar { background: rgba(11, 17, 32, 0.88); }
+    .content { padding: 16px 18px; max-width: 1280px; width: 100%; margin: 0 auto; }
+
+    /* Mobile Bottom Nav */
+    .bottom-nav {
+      display: none;
+      position: fixed;
+      left: 0; right: 0; bottom: 0;
+      z-index: 30;
+      background: var(--surface);
+      border-top: 1px solid var(--border);
+      padding: 6px 8px calc(6px + env(safe-area-inset-bottom));
+      grid-template-columns: repeat(3, 1fr);
+      gap: 4px;
+    }
+    .bottom-nav button {
+      border: none;
+      background: transparent;
+      color: var(--muted);
+      padding: 6px 4px;
+      border-radius: 10px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 2px;
+      font-size: 11px;
+      font-weight: 700;
+      cursor: pointer;
+    }
+    .bottom-nav button span.ico { font-size: 19px; line-height: 1.1; }
+    .bottom-nav button.active { color: var(--accent); background: var(--accent-soft); }
+
+    @media (max-width: 839px) {
+      .sidebar { display: none; }
+      .bottom-nav { display: grid; }
+      .main-col { padding-bottom: 82px; }
+      .content { padding: 12px 12px; }
+      .topbar { padding: 10px 12px; }
+    }
+
+    /* Toolbar, Breadcrumbs & Filter Chips */
+    .crumbs {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      flex-wrap: wrap;
+      font-size: 13px;
+      font-weight: 700;
+      flex: 1;
+      min-width: 180px;
+    }
+    .crumb {
+      padding: 4px 9px;
+      border-radius: 8px;
+      background: var(--surface-2);
+      color: var(--text);
+      cursor: pointer;
+      border: none;
+      font-size: 12px;
+      font-weight: 700;
+    }
+    .crumb:hover { color: var(--accent); }
+    .search-row {
+      display: flex;
+      gap: 8px;
+      flex-wrap: wrap;
+      align-items: center;
+      margin-bottom: 12px;
+    }
+    .search-input {
+      flex: 1;
+      min-width: 180px;
+      padding: 10px 14px;
+      border-radius: 12px;
+      border: 1px solid var(--border);
+      background: var(--surface);
+      color: var(--text);
+      font-size: 14px;
+      outline: none;
+    }
+    .search-input:focus { border-color: var(--accent); }
+    .chips {
+      display: flex;
+      gap: 6px;
+      overflow-x: auto;
+      padding-bottom: 4px;
+      margin-bottom: 12px;
+    }
+    .chip {
+      padding: 6px 12px;
+      border-radius: 999px;
+      border: 1px solid var(--border);
+      background: var(--surface);
+      color: var(--muted);
+      font-size: 12px;
+      font-weight: 700;
+      cursor: pointer;
+      white-space: nowrap;
+    }
+    .chip.active {
+      background: var(--accent);
+      color: #fff;
+      border-color: var(--accent);
+    }
+
+    /* File Grid & List */
+    .file-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(156px, 1fr));
+      gap: 12px;
+    }
+    @media (max-width: 520px) {
+      .file-grid { grid-template-columns: repeat(2, 1fr); gap: 10px; }
+    }
+    .file-card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      overflow: hidden;
+      display: flex;
+      flex-direction: column;
+      box-shadow: var(--shadow);
+      cursor: pointer;
+      transition: transform .12s, border-color .15s;
+    }
+    .file-card:hover { border-color: var(--accent); transform: translateY(-1px); }
+    .thumb-box {
+      height: 112px;
+      background: var(--surface-2);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 38px;
+      position: relative;
+      overflow: hidden;
+    }
+    .thumb-box img {
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+    }
+    .badge-vol {
+      position: absolute;
+      top: 6px;
+      left: 6px;
+      font-size: 10px;
+      font-weight: 800;
+      padding: 2px 6px;
+      border-radius: 6px;
+      background: rgba(15, 23, 42, 0.72);
+      color: #fff;
+    }
+    .card-body { padding: 10px 10px 8px; flex: 1; display: flex; flex-direction: column; gap: 4px; }
+    .card-name {
+      font-size: 13px;
+      font-weight: 700;
+      word-break: break-all;
+      display: -webkit-box;
+      -webkit-line-clamp: 2;
+      -webkit-box-orient: vertical;
+      overflow: hidden;
+    }
+    .card-meta { font-size: 11px; color: var(--muted); display: flex; justify-content: space-between; align-items: center; margin-top: auto; }
+    .card-actions {
+      display: flex;
+      border-top: 1px solid var(--border);
+      background: var(--surface-2);
+    }
+    .card-actions button {
+      flex: 1;
+      border: none;
+      background: transparent;
+      color: var(--muted);
+      padding: 7px 4px;
+      font-size: 12px;
+      font-weight: 700;
+      cursor: pointer;
+    }
+    .card-actions button:hover { color: var(--accent); background: var(--accent-soft); }
+
+    /* List View */
+    .file-list { display: flex; flex-direction: column; gap: 8px; }
+    .list-row {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 10px 12px;
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      cursor: pointer;
+    }
+    .list-row:hover { border-color: var(--accent); }
+    .list-ico {
+      width: 44px; height: 44px; border-radius: 10px; background: var(--surface-2);
+      display: flex; align-items: center; justify-content: center; font-size: 22px; overflow: hidden; flex-shrink: 0;
+    }
+    .list-ico img { width: 100%; height: 100%; object-fit: cover; }
+    .list-info { flex: 1; min-width: 0; }
+    .list-name { font-size: 14px; font-weight: 700; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .list-sub { font-size: 11px; color: var(--muted); margin-top: 2px; }
+    .list-btns { display: flex; gap: 6px; }
+
+    /* Cards & Stats */
+    .card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 16px;
+      box-shadow: var(--shadow);
+      margin-bottom: 14px;
+    }
+    .card h3 { margin: 0 0 12px; font-size: 15px; font-weight: 800; }
+    .stats-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
+      gap: 12px;
+      margin-bottom: 14px;
+    }
+    .metric-val { font-size: 28px; font-weight: 800; margin: 4px 0 8px; }
+    .bar-bg { height: 10px; background: var(--surface-2); border-radius: 999px; overflow: hidden; }
+    .bar-fill { height: 100%; border-radius: 999px; transition: width .35s; }
+    .spark-svg { width: 100%; height: 64px; display: block; margin-top: 6px; }
+
+    /* Upload Progress Bar */
+    .upload-banner {
+      background: var(--accent-soft);
+      border: 1px solid var(--accent);
+      border-radius: 12px;
+      padding: 12px 14px;
+      margin-bottom: 12px;
+    }
+
+    /* Modals / Lightbox */
+    .modal-backdrop {
+      position: fixed;
+      inset: 0;
+      z-index: 60;
+      background: rgba(2, 6, 23, 0.82);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 14px;
+    }
+    .modal-box {
+      width: 100%;
+      max-width: 920px;
+      max-height: 92dvh;
+      background: var(--surface);
+      border-radius: 18px;
+      overflow: hidden;
+      display: flex;
+      flex-direction: column;
+      border: 1px solid var(--border);
+    }
+    .modal-head {
+      padding: 12px 16px;
+      border-bottom: 1px solid var(--border);
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+    .modal-title { flex: 1; font-size: 14px; font-weight: 800; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .modal-body {
+      flex: 1;
+      overflow: auto;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      background: #020617;
+      min-height: 260px;
+      padding: 10px;
+    }
+    .modal-body img { max-width: 100%; max-height: 72dvh; border-radius: 8px; }
+    .modal-body video { width: 100%; max-height: 72dvh; background: #000; border-radius: 8px; }
+    .modal-body audio { width: 100%; max-width: 520px; }
+    .modal-body pre {
+      width: 100%;
+      max-height: 70dvh;
+      overflow: auto;
+      background: var(--surface);
+      color: var(--text);
+      padding: 14px;
+      border-radius: 10px;
+      font-size: 13px;
+      white-space: pre-wrap;
+      word-break: break-word;
+      margin: 0;
+    }
+    .modal-body iframe { width: 100%; height: 72dvh; border: none; background: #fff; border-radius: 8px; }
+    .modal-foot {
+      padding: 10px 14px;
+      border-top: 1px solid var(--border);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+    .toast {
+      position: fixed;
+      bottom: 88px;
+      left: 50%;
+      transform: translateX(-50%);
+      z-index: 80;
+      background: #0F172A;
+      color: #fff;
+      padding: 10px 18px;
+      border-radius: 999px;
+      font-size: 13px;
+      font-weight: 700;
+      box-shadow: 0 6px 20px rgba(0,0,0,0.3);
+    }
+    .switch-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 12px 0;
+      border-bottom: 1px solid var(--border);
+      gap: 12px;
+    }
+    .switch-row:last-child { border-bottom: none; }
+  </style>
+</head>
+<body>
+
+  <!-- Login View -->
+  <div id="login-view">
+    <div class="login-card">
+      <div class="login-logo">
+        <img src="/nas/icon-192.png" alt="LG NAS Mobile" />
+        <div>
+          <h1>LG NAS Mobile</h1>
+          <p>NC5 모바일 · 태블릿 전용 개인 클라우드</p>
+        </div>
+      </div>
+      <form id="login-form">
+        <div class="field">
+          <label for="inp-user">LG NAS 아이디</label>
+          <input id="inp-user" type="text" autocomplete="username" placeholder="예: admin" required />
+        </div>
+        <div class="field">
+          <label for="inp-pass">비밀번호</label>
+          <input id="inp-pass" type="password" autocomplete="current-password" placeholder="LG NAS 비밀번호 입력" required />
+        </div>
+        <button id="btn-login" type="submit" class="btn btn-primary btn-block">🔐 LG NAS 로그인</button>
+        <div id="login-err" class="err-box hidden"></div>
+      </form>
+      <p style="font-size:11px; color:var(--muted); margin:16px 0 0; line-height:1.5;">
+        🔒 실제 LG NAS 계정으로 인증되며 로그인 전에는 어떠한 파일도 외부에 노출되지 않습니다.
+      </p>
+    </div>
+  </div>
+
+  <!-- Main App View -->
+  <div id="app-view" class="hidden">
+    <!-- Tablet / PC Sidebar -->
+    <aside class="sidebar">
+      <div class="brand">
+        <img src="/nas/icon-192.png" alt="logo" />
+        <div>
+          <div class="brand-title">LG NAS Mobile</div>
+          <div class="brand-sub" id="side-host">NC5 · Personal Cloud</div>
+        </div>
+      </div>
+      <button class="nav-btn active" data-tab="files">📂 파일 · 미디어 탐색</button>
+      <button class="nav-btn" data-tab="status">📊 NAS 실시간 상태</button>
+      <button class="nav-btn" data-tab="settings">⚙ 설정 · 앱 설치</button>
+      <a href="/index.html" target="_blank" rel="noopener" class="nav-btn" style="text-decoration:none;">🌌 Lebi SPACE 열기</a>
+      <div class="nav-spacer"></div>
+      <div class="user-chip">
+        <span>👤 <strong id="side-user">-</strong></span>
+        <button class="btn btn-ghost" style="padding:5px 9px; font-size:11px;" onclick="doLogout()">로그아웃</button>
+      </div>
+    </aside>
+
+    <!-- Main Column -->
+    <div class="main-col">
+      <!-- Files Tab -->
+      <section id="tab-files">
+        <div class="topbar">
+          <button class="btn btn-ghost" id="btn-up" title="상위 폴더">⬆</button>
+          <div class="crumbs" id="crumbs"></div>
+          <button class="btn btn-primary" id="btn-upload-trigger">⬆ 업로드</button>
+          <button class="btn" id="btn-mkdir">📁 새 폴더</button>
+          <button class="btn btn-ghost" id="btn-view-mode" title="보기 전환">▦</button>
+          <button class="btn btn-ghost" id="btn-refresh" title="새로고침">🔄</button>
+          <input type="file" id="file-input" multiple class="hidden" />
+        </div>
+
+        <div class="content">
+          <div id="upload-banner" class="upload-banner hidden">
+            <div style="display:flex; justify-content:space-between; font-size:13px; font-weight:700; margin-bottom:6px;">
+              <span id="upload-label">업로드 중...</span>
+              <span id="upload-pct">0%</span>
+            </div>
+            <div class="bar-bg"><div id="upload-bar" class="bar-fill" style="width:0%; background:var(--accent);"></div></div>
+          </div>
+
+          <div class="search-row">
+            <input id="search-box" class="search-input" type="search" placeholder="현재 폴더 내 파일·폴더 검색..." />
+            <select id="sort-select" class="btn" style="padding:10px 12px;">
+              <option value="name">이름순</option>
+              <option value="mtime">최신순</option>
+              <option value="size">큰 용량순</option>
+            </select>
+          </div>
+
+          <div class="chips" id="filter-chips">
+            <button class="chip active" data-filter="all">전체</button>
+            <button class="chip" data-filter="folder">📁 폴더</button>
+            <button class="chip" data-filter="image">🖼 사진</button>
+            <button class="chip" data-filter="video">🎬 동영상</button>
+            <button class="chip" data-filter="audio">🎵 음악</button>
+            <button class="chip" data-filter="doc">📄 문서</button>
+          </div>
+
+          <div id="file-container"></div>
+        </div>
+      </section>
+
+      <!-- Live Status Tab -->
+      <section id="tab-status" class="hidden">
+        <div class="topbar">
+          <strong style="font-size:15px;">📊 LG NAS 실시간 모니터링</strong>
+          <div style="flex:1;"></div>
+          <button class="btn btn-primary" onclick="fetchStats()">🔄 지금 갱신</button>
+        </div>
+        <div class="content">
+          <div class="stats-grid">
+            <div class="card">
+              <div style="font-size:12px; font-weight:700; color:var(--muted);">CPU 사용률</div>
+              <div class="metric-val" id="st-cpu" style="color:var(--accent);">- %</div>
+              <svg id="svg-cpu" class="spark-svg" viewBox="0 0 240 60" preserveAspectRatio="none"></svg>
+            </div>
+            <div class="card">
+              <div style="font-size:12px; font-weight:700; color:var(--muted);">메모리 사용률</div>
+              <div class="metric-val" id="st-mem" style="color:#7C3AED;">- %</div>
+              <div style="font-size:12px; color:var(--muted);" id="st-mem-sub">-</div>
+              <svg id="svg-mem" class="spark-svg" viewBox="0 0 240 60" preserveAspectRatio="none"></svg>
+            </div>
+            <div class="card">
+              <div style="font-size:12px; font-weight:700; color:var(--muted);">시스템 정보</div>
+              <div style="margin-top:8px; font-size:13px; line-height:1.9;">
+                <div>호스트: <strong id="st-host">-</strong></div>
+                <div>가동 시간: <strong id="st-uptime">-</strong></div>
+                <div>평균 부하: <strong id="st-load">-</strong></div>
+                <div>NAS 시각: <strong id="st-time">-</strong></div>
+              </div>
+            </div>
+          </div>
+
+          <div class="card">
+            <h3>💾 2-Bay 디스크 볼륨 용량</h3>
+            <div id="st-volumes">불러오는 중...</div>
+          </div>
+        </div>
+      </section>
+
+      <!-- Settings Tab -->
+      <section id="tab-settings" class="hidden">
+        <div class="topbar">
+          <strong style="font-size:15px;">⚙ 앱 설정 및 홈 화면 설치</strong>
+        </div>
+        <div class="content">
+          <div class="card" id="card-apk-install">
+            <h3 id="apk-card-title">📲 전용 안드로이드 앱 (.apk) 원클릭 설치</h3>
+            <p id="apk-card-desc" style="font-size:13px; color:var(--muted); margin:0 0 12px; line-height:1.65;">
+              브라우저 주소창·하단 바 없이 <strong>진짜 스마트폰·갤럭시 탭 전용 앱</strong>으로 설치됩니다! (집 내부망 ↔ 외부 DDNS 자동 전환 · 파일 업로드/다운로드 · WireGuard 빠른 열기 내장)
+            </p>
+            <div style="display:flex; gap:8px; flex-wrap:wrap;">
+              <a id="btn-apk-dl" href="/nas/download_apk.php" class="btn btn-primary" style="text-decoration:none;">📲 안드로이드 전용 앱 v1.1.0 설치</a>
+              <button id="btn-native-addr" class="btn btn-primary hidden" onclick="window.LGNasApp && window.LGNasApp.openAddressSettings()">⚙ 내부/외부 주소 설정</button>
+              <button id="btn-native-wg" class="btn hidden" onclick="window.LGNasApp && window.LGNasApp.openWireGuard()">🔑 WireGuard 열기</button>
+              <a href="/index.html" target="_blank" rel="noopener" class="btn" style="text-decoration:none;">🌌 Lebi SPACE 대시보드 열기</a>
+            </div>
+            <p id="apk-card-note" style="font-size:11px; color:var(--muted); margin:10px 0 0; line-height:1.5;">
+              ※ 다운로드 후 알림창의 <code>LG_NAS_Mobile.apk</code>를 터치해 <strong>[설치]</strong>를 눌러 주세요. (최초 1회 "출처를 알 수 없는 앱 설치 허용" 필요)
+            </p>
+          </div>
+
+          <div class="card">
+            <h3>🎨 화면 및 안전 설정</h3>
+            <div class="switch-row">
+              <div>
+                <div style="font-size:14px; font-weight:700;">다크 모드</div>
+                <div style="font-size:12px; color:var(--muted);">어두운 환경에서 눈이 편안한 미드나이트 테마</div>
+              </div>
+              <button id="btn-theme-toggle" class="btn">전환</button>
+            </div>
+            <div class="switch-row">
+              <div>
+                <div style="font-size:14px; font-weight:700;">🔒 파일 삭제 기능 허용 (기본 꺼짐)</div>
+                <div style="font-size:12px; color:var(--muted);">실수 방지를 위해 기본 비활성화되어 있습니다.</div>
+              </div>
+              <button id="btn-del-toggle" class="btn">OFF</button>
+            </div>
+            <div class="switch-row">
+              <div>
+                <div style="font-size:14px; font-weight:700;">로그인 계정: <span id="set-user">-</span></div>
+                <div style="font-size:12px; color:var(--muted);">공용 기기에서는 사용 후 반드시 로그아웃하세요.</div>
+              </div>
+              <button class="btn btn-danger" onclick="doLogout()">로그아웃</button>
+            </div>
+          </div>
+        </div>
+      </section>
+    </div>
+
+    <!-- Phone Bottom Navigation -->
+    <nav class="bottom-nav">
+      <button class="active" data-tab="files"><span class="ico">📂</span>파일</button>
+      <button data-tab="status"><span class="ico">📊</span>NAS 상태</button>
+      <button data-tab="settings"><span class="ico">⚙</span>설정</button>
+    </nav>
+  </div>
+
+  <!-- Preview / Media Player Modal -->
+  <div id="preview-modal" class="modal-backdrop hidden">
+    <div class="modal-box">
+      <div class="modal-head">
+        <div class="modal-title" id="pv-title">-</div>
+        <button class="btn btn-ghost" onclick="closePreview()">✕ 닫기</button>
+      </div>
+      <div class="modal-body" id="pv-body"></div>
+      <div class="modal-foot">
+        <div style="display:flex; gap:6px;">
+          <button id="pv-prev" class="btn">◀ 이전</button>
+          <button id="pv-next" class="btn">다음 ▶</button>
+        </div>
+        <div style="display:flex; gap:6px;">
+          <a id="pv-download" class="btn btn-primary" href="#" download style="text-decoration:none;">⬇ 다운로드</a>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div id="toast" class="toast hidden"></div>
+
+<script>
+const state = {
+  user: '',
+  csrf: '',
+  tab: 'files',
+  path: '/',
+  items: [],
+  filter: 'all',
+  sort: 'name',
+  query: '',
+  viewMode: localStorage.getItem('lgnas_view') || 'grid',
+  allowDelete: localStorage.getItem('lgnas_del') === '1',
+  dark: localStorage.getItem('lgnas_dark') === '1',
+  cpuHist: [],
+  memHist: [],
+  statsTimer: null,
+  previewList: [],
+  previewIdx: -1,
+  deferredPrompt: null
+};
+
+const $ = (id) => document.getElementById(id);
+
+function showToast(msg) {
+  const el = $('toast');
+  el.textContent = msg;
+  el.classList.remove('hidden');
+  clearTimeout(el._t);
+  el._t = setTimeout(() => el.classList.add('hidden'), 2600);
+}
+
+function fmtBytes(b) {
+  const n = Number(b || 0);
+  if (n <= 0) return '0 B';
+  const u = ['B', 'KB', 'MB', 'GB', 'TB'];
+  let i = 0, v = n;
+  while (v >= 1024 && i < u.length - 1) { v /= 1024; i++; }
+  return (i >= 2 ? v.toFixed(2) : (i === 1 ? v.toFixed(1) : Math.round(v))) + ' ' + u[i];
+}
+
+function fmtDate(ts) {
+  if (!ts) return '';
+  const d = new Date(ts * 1000);
+  const p = (x) => String(x).padStart(2, '0');
+  return `${d.getFullYear()}-${p(d.getMonth()+1)}-${p(d.getDate())} ${p(d.getHours())}:${p(d.getMinutes())}`;
+}
+
+function fmtUptime(sec) {
+  const d = Math.floor(sec / 86400);
+  const h = Math.floor((sec % 86400) / 3600);
+  const m = Math.floor((sec % 3600) / 60);
+  return (d > 0 ? d + '일 ' : '') + h + '시간 ' + m + '분';
+}
+
+function escHtml(s) {
+  return String(s || '').replace(/[&<>"']/g, (c) => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+}
+
+function applyTheme() {
+  document.documentElement.classList.toggle('dark', state.dark);
+  $('btn-theme-toggle').textContent = state.dark ? '🌙 다크 ON' : '☀ 라이트';
+  $('btn-del-toggle').textContent = state.allowDelete ? '⚠ 허용 ON' : '🔒 차단 OFF';
+  $('btn-del-toggle').className = state.allowDelete ? 'btn btn-danger' : 'btn';
+  $('btn-view-mode').textContent = state.viewMode === 'grid' ? '☰' : '▦';
+}
+
+const API_BASE = '/nas/api.php';
+
+async function fetchWithTimeout(url, opts, timeoutMs) {
+  const ms = timeoutMs || 8000;
+  const ctrl = (typeof AbortController !== 'undefined') ? new AbortController() : null;
+  const timer = ctrl ? setTimeout(() => ctrl.abort(), ms) : null;
+  try {
+    const merged = Object.assign({ credentials: 'same-origin', cache: 'no-store' }, opts || {});
+    if (ctrl) merged.signal = ctrl.signal;
+    return await fetch(url, merged);
+  } finally {
+    if (timer) clearTimeout(timer);
+  }
+}
+
+async function apiGet(params) {
+  const q = new URLSearchParams(params).toString();
+  const res = await fetchWithTimeout(API_BASE + '?' + q, {}, 9000);
+  const data = await res.json();
+  if (res.status === 401 || data.auth === false) {
+    showLogin();
+    throw new Error('AUTH_REQUIRED');
+  }
+  return data;
+}
+
+async function apiPost(action, bodyObj) {
+  const fd = new FormData();
+  fd.append('a', action);
+  fd.append('csrf', state.csrf);
+  for (const [k, v] of Object.entries(bodyObj || {})) {
+    fd.append(k, v);
+  }
+  const res = await fetchWithTimeout(API_BASE, {
+    method: 'POST',
+    body: fd,
+    headers: { 'X-CSRF-Token': state.csrf }
+  }, 15000);
+  const data = await res.json();
+  if (res.status === 401 || data.auth === false) {
+    showLogin();
+    throw new Error('AUTH_REQUIRED');
+  }
+  return data;
+}
+
+function showLogin(errText) {
+  stopStatsTimer();
+  $('app-view').classList.add('hidden');
+  $('login-view').classList.remove('hidden');
+  if (errText) {
+    $('login-err').textContent = errText;
+    $('login-err').classList.remove('hidden');
+  }
+}
+
+function showApp(me) {
+  state.user = me.user || '';
+  state.csrf = me.csrf || '';
+  $('side-user').textContent = state.user;
+  $('set-user').textContent = state.user;
+  if (me.host) $('side-host').textContent = me.host + ' · NC5';
+  $('login-view').classList.add('hidden');
+  $('app-view').classList.remove('hidden');
+  loadFolder('/');
+}
+
+async function checkSession() {
+  try {
+    const res = await fetchWithTimeout(API_BASE + '?a=me', {}, 6000);
+    const data = await res.json();
+    if (data.auth) {
+      showApp(data);
+    } else {
+      showLogin();
+    }
+  } catch (e) {
+    showLogin('NAS 연결 응답이 지연되었습니다. WireGuard VPN 또는 Wi-Fi 연결 상태를 확인한 뒤 로그인해 주세요.');
+  }
+}
+
+$('login-form').addEventListener('submit', async (e) => {
+  e.preventDefault();
+  $('login-err').classList.add('hidden');
+  $('btn-login').disabled = true;
+  $('btn-login').textContent = '인증 확인 중...';
+  try {
+    const fd = new FormData();
+    fd.append('a', 'login');
+    fd.append('username', $('inp-user').value.trim());
+    fd.append('password', $('inp-pass').value);
+    const res = await fetchWithTimeout(API_BASE, { method: 'POST', body: fd }, 9000);
+    const data = await res.json();
+    if (data.ok && data.auth) {
+      $('inp-pass').value = '';
+      showApp(data);
+      showToast('로그인되었습니다.');
+    } else {
+      $('login-err').textContent = data.error || '로그인에 실패했습니다.';
+      $('login-err').classList.remove('hidden');
+    }
+  } catch (err) {
+    $('login-err').textContent = 'NAS 서버에 연결할 수 없습니다. (VPN/네트워크 확인)';
+    $('login-err').classList.remove('hidden');
+  } finally {
+    $('btn-login').disabled = false;
+    $('btn-login').textContent = '🔐 LG NAS 로그인';
+  }
+});
+
+async function doLogout() {
+  try { await fetchWithTimeout(API_BASE + '?a=logout', {}, 4000); } catch (e) {}
+  showLogin();
+  showToast('로그아웃되었습니다.');
+}
+
+// Navigation
+function switchTab(tab) {
+  state.tab = tab;
+  ['files', 'status', 'settings'].forEach((t) => {
+    $('tab-' + t).classList.toggle('hidden', t !== tab);
+  });
+  document.querySelectorAll('[data-tab]').forEach((btn) => {
+    btn.classList.toggle('active', btn.dataset.tab === tab);
+  });
+  if (tab === 'status') {
+    fetchStats();
+    startStatsTimer();
+  } else {
+    stopStatsTimer();
+  }
+}
+document.querySelectorAll('[data-tab]').forEach((b) => {
+  b.addEventListener('click', () => switchTab(b.dataset.tab));
+});
+
+// File Browser
+async function loadFolder(path) {
+  state.path = path || '/';
+  $('file-container').innerHTML = '<div class="card" style="text-align:center; color:var(--muted); padding:32px;">폴더를 불러오는 중...</div>';
+  renderCrumbs();
+  try {
+    const data = await apiGet({ a: 'ls', path: state.path });
+    if (!data.ok) {
+      $('file-container').innerHTML = `<div class="card" style="color:var(--danger);">${escHtml(data.error || '오류')}</div>`;
+      return;
+    }
+    state.path = data.path;
+    state.items = data.items || [];
+    renderCrumbs();
+    renderFiles();
+  } catch (e) {
+    if (e.message !== 'AUTH_REQUIRED') {
+      $('file-container').innerHTML = `<div class="card" style="text-align:center; padding:28px;">
+        <div style="color:var(--danger); font-weight:700; margin-bottom:10px;">폴더를 불러오지 못했습니다. (네트워크/VPN 응답 지연)</div>
+        <button class="btn btn-primary" onclick="loadFolder('${state.path.replace(/'/g, "\\'")}')">🔄 다시 시도</button>
+      </div>`;
+    }
+  }
+}
+
+function renderCrumbs() {
+  const el = $('crumbs');
+  const parts = state.path.split('/').filter(Boolean);
+  let html = `<button class="crumb" onclick="loadFolder('/')">🏠 전체 공유</button>`;
+  let acc = '';
+  parts.forEach((p) => {
+    acc += '/' + p;
+    const target = acc;
+    html += `<span style="color:var(--muted);">›</span><button class="crumb" onclick="loadFolder('${target.replace(/'/g, "\\'")}')">${escHtml(p)}</button>`;
+  });
+  el.innerHTML = html;
+  $('btn-up').disabled = (state.path === '/');
+}
+
+function getFilteredItems() {
+  const q = state.query.trim().toLowerCase();
+  let list = state.items.filter((it) => {
+    if (state.filter !== 'all' && it.kind !== state.filter) return false;
+    if (q && it.name.toLowerCase().indexOf(q) === -1) return false;
+    return true;
+  });
+  list.sort((a, b) => {
+    if (a.is_dir !== b.is_dir) return a.is_dir ? -1 : 1;
+    if (state.sort === 'mtime') return (b.mtime || 0) - (a.mtime || 0);
+    if (state.sort === 'size') return (b.size || 0) - (a.size || 0);
+    return a.name.localeCompare(b.name, 'ko');
+  });
+  return list;
+}
+
+function iconForKind(kind) {
+  return { folder: '📁', image: '🖼', video: '🎬', audio: '🎵', doc: '📄', other: '📦' }[kind] || '📦';
+}
+
+function renderFiles() {
+  const list = getFilteredItems();
+  const box = $('file-container');
+  if (!list.length) {
+    box.innerHTML = '<div class="card" style="text-align:center; color:var(--muted); padding:36px;">표시할 파일이나 폴더가 없습니다.</div>';
+    return;
+  }
+
+  if (state.viewMode === 'list') {
+    box.innerHTML = '<div class="file-list">' + list.map((it, idx) => {
+      const thumb = it.kind === 'image'
+        ? `<img class="q-thumb" data-src="/nas/api.php?a=thumb&path=${encodeURIComponent(it.path)}" alt="" />`
+        : iconForKind(it.kind);
+      const sub = it.is_dir
+        ? `${it.volume ? it.volume + ' · ' : ''}${fmtDate(it.mtime)}`
+        : `${fmtBytes(it.size)} · ${fmtDate(it.mtime)}`;
+      return `
+        <div class="list-row" onclick="onItemClick(${idx})">
+          <div class="list-ico">${thumb}</div>
+          <div class="list-info">
+            <div class="list-name">${escHtml(it.name)}</div>
+            <div class="list-sub">${escHtml(sub)}</div>
+          </div>
+          <div class="list-btns" onclick="event.stopPropagation()">
+            ${!it.is_dir ? `<a class="btn btn-ghost" style="padding:6px 10px; text-decoration:none;" href="/nas/api.php?a=download&path=${encodeURIComponent(it.path)}" download>⬇</a>` : ''}
+            ${state.path !== '/' ? `<button class="btn btn-ghost" style="padding:6px 10px;" onclick="onRenameItem(${idx})">✏</button>` : ''}
+            ${state.allowDelete && state.path !== '/' ? `<button class="btn btn-danger" style="padding:6px 10px;" onclick="onDeleteItem(${idx})">🗑</button>` : ''}
+          </div>
+        </div>`;
+    }).join('') + '</div>';
+  } else {
+    box.innerHTML = '<div class="file-grid">' + list.map((it, idx) => {
+      const thumb = it.kind === 'image'
+        ? `<img class="q-thumb" data-src="/nas/api.php?a=thumb&path=${encodeURIComponent(it.path)}" alt="" />`
+        : iconForKind(it.kind);
+      const volBadge = state.path === '/' && it.volume ? `<span class="badge-vol">${escHtml(it.volume)}</span>` : '';
+      return `
+        <div class="file-card" onclick="onItemClick(${idx})">
+          <div class="thumb-box">${volBadge}${thumb}</div>
+          <div class="card-body">
+            <div class="card-name">${escHtml(it.name)}</div>
+            <div class="card-meta">
+              <span>${it.is_dir ? '폴더' : fmtBytes(it.size)}</span>
+              <span>${fmtDate(it.mtime).slice(5, 10)}</span>
+            </div>
+          </div>
+          <div class="card-actions" onclick="event.stopPropagation()">
+            ${!it.is_dir ? `<button onclick="downloadItem(${idx})">⬇ 저장</button>` : `<button onclick="onItemClick(${idx})">열기</button>`}
+            ${state.path !== '/' ? `<button onclick="onRenameItem(${idx})">✏ 이름</button>` : ''}
+            ${state.allowDelete && state.path !== '/' ? `<button style="color:var(--danger);" onclick="onDeleteItem(${idx})">🗑 삭제</button>` : ''}
+          </div>
+        </div>`;
+    }).join('') + '</div>';
+  }
+  state._rendered = list;
+  startThumbQueue();
+}
+
+let _thumbRunId = 0;
+function startThumbQueue() {
+  const runId = ++_thumbRunId;
+  const imgs = Array.from(document.querySelectorAll('img.q-thumb[data-src]'));
+  let idx = 0, active = 0;
+  const MAX_CONC = 2; // Keeps LG NAS single-core ARMv5 CPU fast & responsive!
+  function next() {
+    if (runId !== _thumbRunId) return;
+    while (active < MAX_CONC && idx < imgs.length) {
+      const img = imgs[idx++];
+      const src = img.getAttribute('data-src');
+      if (!src) continue;
+      img.removeAttribute('data-src');
+      active++;
+      const done = () => { active--; next(); };
+      img.onload = done;
+      img.onerror = done;
+      img.src = src;
+    }
+  }
+  next();
+}
+
+function onItemClick(idx) {
+  const it = (state._rendered || [])[idx];
+  if (!it) return;
+  if (it.is_dir) {
+    loadFolder(it.path);
+    return;
+  }
+  openPreview(it);
+}
+
+function downloadItem(idx) {
+  const it = (state._rendered || [])[idx];
+  if (!it) return;
+  window.location.href = '/nas/api.php?a=download&path=' + encodeURIComponent(it.path);
+}
+
+// Preview / Streaming Lightbox
+function openPreview(item) {
+  state.previewList = (state._rendered || []).filter((x) => !x.is_dir);
+  state.previewIdx = state.previewList.findIndex((x) => x.path === item.path);
+  renderPreviewCurrent();
+  $('preview-modal').classList.remove('hidden');
+}
+
+async function renderPreviewCurrent() {
+  const it = state.previewList[state.previewIdx];
+  if (!it) return;
+  $('pv-title').textContent = `${it.name} (${fmtBytes(it.size)})`;
+  $('pv-download').href = '/nas/api.php?a=download&path=' + encodeURIComponent(it.path);
+  $('pv-prev').disabled = state.previewIdx <= 0;
+  $('pv-next').disabled = state.previewIdx >= state.previewList.length - 1;
+
+  const streamUrl = '/nas/api.php?a=stream&path=' + encodeURIComponent(it.path);
+  const body = $('pv-body');
+  const ext = (it.name.split('.').pop() || '').toLowerCase();
+
+  if (it.kind === 'image') {
+    body.innerHTML = `<img src="${streamUrl}" alt="${escHtml(it.name)}" />`;
+  } else if (it.kind === 'video') {
+    body.innerHTML = `<video controls autoplay playsinline src="${streamUrl}"></video>`;
+  } else if (it.kind === 'audio') {
+    body.innerHTML = `<div style="text-align:center; color:#fff; width:100%; padding:24px;">
+      <div style="font-size:48px; margin-bottom:14px;">🎵</div>
+      <div style="font-weight:700; margin-bottom:14px;">${escHtml(it.name)}</div>
+      <audio controls autoplay src="${streamUrl}"></audio>
+    </div>`;
+  } else if (ext === 'pdf') {
+    body.innerHTML = `<iframe src="${streamUrl}"></iframe>`;
+  } else if (['txt', 'md', 'json', 'csv', 'log', 'xml', 'html'].includes(ext) && it.size < 1024 * 1024) {
+    body.innerHTML = '<pre>불러오는 중...</pre>';
+    try {
+      const txt = await (await fetch(streamUrl, { credentials: 'same-origin' })).text();
+      body.innerHTML = `<pre>${escHtml(txt)}</pre>`;
+    } catch (e) {
+      body.innerHTML = '<pre>텍스트를 읽지 못했습니다.</pre>';
+    }
+  } else {
+    body.innerHTML = `<div style="text-align:center; color:#fff; padding:30px;">
+      <div style="font-size:48px; margin-bottom:12px;">📦</div>
+      <div style="font-size:15px; font-weight:700; margin-bottom:8px;">${escHtml(it.name)}</div>
+      <div style="font-size:12px; color:#94A3B8;">이 형식은 브라우저 미리보기를 지원하지 않습니다. 아래 [다운로드]로 열어 주세요.</div>
+    </div>`;
+  }
+}
+
+function closePreview() {
+  $('pv-body').innerHTML = '';
+  $('preview-modal').classList.add('hidden');
+}
+$('pv-prev').addEventListener('click', () => { if (state.previewIdx > 0) { state.previewIdx--; renderPreviewCurrent(); } });
+$('pv-next').addEventListener('click', () => { if (state.previewIdx < state.previewList.length - 1) { state.previewIdx++; renderPreviewCurrent(); } });
+$('preview-modal').addEventListener('click', (e) => { if (e.target === $('preview-modal')) closePreview(); });
+
+// Folder / File Mutations
+$('btn-up').addEventListener('click', () => {
+  const parts = state.path.split('/').filter(Boolean);
+  if (parts.length <= 2) { loadFolder('/'); return; }
+  parts.pop();
+  loadFolder('/' + parts.join('/'));
+});
+$('btn-refresh').addEventListener('click', () => loadFolder(state.path));
+$('btn-view-mode').addEventListener('click', () => {
+  state.viewMode = (state.viewMode === 'grid') ? 'list' : 'grid';
+  localStorage.setItem('lgnas_view', state.viewMode);
+  applyTheme();
+  renderFiles();
+});
+$('search-box').addEventListener('input', (e) => { state.query = e.target.value; renderFiles(); });
+$('sort-select').addEventListener('change', (e) => { state.sort = e.target.value; renderFiles(); });
+document.querySelectorAll('#filter-chips .chip').forEach((c) => {
+  c.addEventListener('click', () => {
+    document.querySelectorAll('#filter-chips .chip').forEach((x) => x.classList.remove('active'));
+    c.classList.add('active');
+    state.filter = c.dataset.filter;
+    renderFiles();
+  });
+});
+
+$('btn-mkdir').addEventListener('click', async () => {
+  if (state.path === '/') { showToast('먼저 공유 폴더 안으로 들어가 주세요.'); return; }
+  const name = prompt('새 폴더 이름을 입력하세요:');
+  if (!name || !name.trim()) return;
+  try {
+    const res = await apiPost('mkdir', { path: state.path, name: name.trim() });
+    if (res.ok) { showToast('새 폴더를 만들었습니다.'); loadFolder(state.path); }
+    else showToast(res.error || '생성 실패');
+  } catch (e) {}
+});
+
+async function onRenameItem(idx) {
+  const it = (state._rendered || [])[idx];
+  if (!it) return;
+  const newName = prompt('새 이름을 입력하세요:', it.name);
+  if (!newName || !newName.trim() || newName.trim() === it.name) return;
+  try {
+    const res = await apiPost('rename', { path: it.path, new_name: newName.trim() });
+    if (res.ok) { showToast('이름을 변경했습니다.'); loadFolder(state.path); }
+    else showToast(res.error || '변경 실패');
+  } catch (e) {}
+}
+
+async function onDeleteItem(idx) {
+  const it = (state._rendered || [])[idx];
+  if (!it) return;
+  if (!confirm(`정말로 '${it.name}'을(를) 영구 삭제할까요?`)) return;
+  try {
+    const res = await apiPost('delete', { path: it.path, confirm: 'YES' });
+    if (res.ok) { showToast('삭제 완료'); loadFolder(state.path); }
+    else showToast(res.error || '삭제 실패');
+  } catch (e) {}
+}
+
+// Multi-File Upload with XHR Progress
+$('btn-upload-trigger').addEventListener('click', () => {
+  if (state.path === '/') { showToast('먼저 업로드할 공유 폴더 안으로 들어가 주세요.'); return; }
+  $('file-input').value = '';
+  $('file-input').click();
+});
+
+$('file-input').addEventListener('change', async (e) => {
+  const files = Array.from(e.target.files || []);
+  if (!files.length) return;
+  $('upload-banner').classList.remove('hidden');
+  let okCnt = 0;
+  for (let i = 0; i < files.length; i++) {
+    const f = files[i];
+    $('upload-label').textContent = `업로드 중 (${i+1}/${files.length}): ${f.name}`;
+    try {
+      await uploadSingleFile(f);
+      okCnt++;
+    } catch (err) {
+      showToast(`업로드 실패: ${f.name}`);
+    }
+  }
+  $('upload-banner').classList.add('hidden');
+  showToast(`${okCnt}개 파일 업로드 완료!`);
+  loadFolder(state.path);
+});
+
+function uploadSingleFile(file) {
+  return new Promise((resolve, reject) => {
+    const xhr = new XMLHttpRequest();
+    xhr.open('POST', '/nas/api.php', true);
+    xhr.withCredentials = true;
+    xhr.setRequestHeader('X-CSRF-Token', state.csrf);
+    xhr.upload.onprogress = (ev) => {
+      if (ev.lengthComputable) {
+        const pct = Math.round((ev.loaded / ev.total) * 100);
+        $('upload-pct').textContent = pct + '%';
+        $('upload-bar').style.width = pct + '%';
+      }
+    };
+    xhr.onload = () => {
+      try {
+        const data = JSON.parse(xhr.responseText);
+        if (data.ok) resolve(data); else reject(new Error(data.error || 'fail'));
+      } catch (e) { reject(e); }
+    };
+    xhr.onerror = () => reject(new Error('network'));
+    const fd = new FormData();
+    fd.append('a', 'upload');
+    fd.append('csrf', state.csrf);
+    fd.append('path', state.path);
+    fd.append('file', file);
+    xhr.send(fd);
+  });
+}
+
+// Live NAS Stats + Sparklines
+function drawSpark(svgId, arr, stroke, fill) {
+  const svg = $(svgId);
+  if (!arr.length) { svg.innerHTML = ''; return; }
+  const w = 240, h = 60, maxN = 30;
+  const pts = arr.slice(-maxN);
+  const step = pts.length > 1 ? w / (pts.length - 1) : w;
+  const coords = pts.map((v, i) => [i * step, h - (Math.min(100, Math.max(0, v)) / 100) * (h - 6) - 3]);
+  const line = coords.map((p, i) => (i === 0 ? 'M' : 'L') + p[0].toFixed(1) + ',' + p[1].toFixed(1)).join(' ');
+  const area = line + ` L${coords[coords.length-1][0].toFixed(1)},${h} L0,${h} Z`;
+  svg.innerHTML = `<path d="${area}" fill="${fill}" /><path d="${line}" fill="none" stroke="${stroke}" stroke-width="2.2" />`;
+}
+
+async function fetchStats() {
+  try {
+    const d = await apiGet({ a: 'stats' });
+    if (!d.ok) return;
+    $('st-cpu').textContent = d.cpu_pct + ' %';
+    $('st-mem').textContent = d.mem.pct + ' %';
+    $('st-mem-sub').textContent = `${fmtBytes(d.mem.used)} / ${fmtBytes(d.mem.total)}`;
+    $('st-host').textContent = d.host || 'LG-NAS';
+    $('st-uptime').textContent = fmtUptime(d.uptime_sec || 0);
+    $('st-load').textContent = d.load || '-';
+    $('st-time').textContent = d.nas_time || '-';
+
+    state.cpuHist.push(Number(d.cpu_pct || 0));
+    state.memHist.push(Number(d.mem.pct || 0));
+    if (state.cpuHist.length > 30) state.cpuHist.shift();
+    if (state.memHist.length > 30) state.memHist.shift();
+    drawSpark('svg-cpu', state.cpuHist, '#A50034', 'rgba(165,0,52,0.14)');
+    drawSpark('svg-mem', state.memHist, '#7C3AED', 'rgba(124,58,237,0.14)');
+
+    $('st-volumes').innerHTML = (d.volumes || []).map((v) => {
+      const color = v.pct >= 88 ? '#DC2626' : (v.pct >= 72 ? '#D97706' : '#059669');
+      return `<div style="margin-bottom:14px;">
+        <div style="display:flex; justify-content:space-between; font-size:13px; font-weight:700; margin-bottom:5px;">
+          <span>${escHtml(v.name)} (${escHtml(v.id)})</span>
+          <span>${fmtBytes(v.used)} / ${fmtBytes(v.total)} (${v.pct}%)</span>
+        </div>
+        <div class="bar-bg"><div class="bar-fill" style="width:${v.pct}%; background:${color};"></div></div>
+        <div style="font-size:11px; color:var(--muted); margin-top:4px;">여유 공간: ${fmtBytes(v.free)}</div>
+      </div>`;
+    }).join('');
+  } catch (e) {}
+}
+
+function startStatsTimer() {
+  stopStatsTimer();
+  state.statsTimer = setInterval(fetchStats, 3000);
+}
+function stopStatsTimer() {
+  if (state.statsTimer) { clearInterval(state.statsTimer); state.statsTimer = null; }
+}
+
+// Settings & PWA Install
+$('btn-theme-toggle').addEventListener('click', () => {
+  state.dark = !state.dark;
+  localStorage.setItem('lgnas_dark', state.dark ? '1' : '0');
+  applyTheme();
+});
+$('btn-del-toggle').addEventListener('click', () => {
+  state.allowDelete = !state.allowDelete;
+  localStorage.setItem('lgnas_del', state.allowDelete ? '1' : '0');
+  applyTheme();
+  renderFiles();
+  showToast(state.allowDelete ? '삭제 기능이 활성화되었습니다 (주의).' : '삭제 기능이 안전 차단되었습니다.');
+});
+
+window.addEventListener('beforeinstallprompt', (e) => {
+  e.preventDefault();
+  state.deferredPrompt = e;
+});
+
+if ('serviceWorker' in navigator) {
+  navigator.serviceWorker.register('/nas/sw.js?v=2').catch(() => {});
+}
+
+if (window.LGNasApp) {
+  const v = window.LGNasApp.getVersion ? window.LGNasApp.getVersion() : '1.1';
+  $('apk-card-title').textContent = '📱 LG NAS Mobile 전용 앱 (v' + v + ' 실행 중)';
+  $('apk-card-desc').textContent = '집 내부망 주소와 외부 DDNS 주소를 모두 등록해 두면 어디서나 자동으로 빠른 경로를 찾아 연결합니다.';
+  $('btn-apk-dl').classList.add('hidden');
+  $('apk-card-note').classList.add('hidden');
+  $('btn-native-addr').classList.remove('hidden');
+  $('btn-native-wg').classList.remove('hidden');
+}
+
+applyTheme();
+checkSession();
+</script>
+</body>
+</html>

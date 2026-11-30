@@ -1,0 +1,142 @@
+<div align="center">
+
+# LG NAS Mobile (NC5 / N2R5DD2)
+
+**구형 LG NAS를 안드로이드 스마트폰 · 갤럭시 탭 · 아이패드에서 초고속 개인 클라우드 앱처럼 사용하는 전용 모바일 웹앱(PWA) & 네이티브 Android 앱**
+
+[![Developer](https://img.shields.io/badge/Developer-Lebi%20(@cybereun)-A50034?style=for-the-badge&logo=github&logoColor=white)](https://github.com/cybereun)
+[![Backend](https://img.shields.io/badge/Backend-PHP%205.2.11%20Compatible-777BB4?style=for-the-badge&logo=php&logoColor=white)](#아키텍처-및-기술-스택)
+[![Android](https://img.shields.io/badge/Android-SDK%2035%20Native%20APK-3DDC84?style=for-the-badge&logo=android&logoColor=white)](#안드로이드-전용-앱-apk-빌드)
+[![License](https://img.shields.io/badge/License-MIT-334155?style=for-the-badge)](LICENSE)
+
+</div>
+
+---
+
+## 👨‍💻 개발자 정보 및 연계 프로젝트
+
+| 항목 | 내용 |
+| :--- | :--- |
+| **개발자** | **Lebi** ([@cybereun](https://github.com/cybereun)) |
+| **저장소** | [https://github.com/cybereun/lg-nas-mobile](https://github.com/cybereun/lg-nas-mobile) |
+| **Windows PC 가상 드라이브 앱** | [cybereun/lg-nas-drive](https://github.com/cybereun/lg-nas-drive) |
+| **개인 통합 웹 플랫폼** | [cybereun/lebi-space](https://github.com/cybereun/lebi-space) |
+| **라이선스** | MIT License |
+
+---
+
+## 💡 프로젝트 개요
+
+구형 **LG NAS NC5 (`N2R5DD2`)**는 내장 Apache 2.2 + PHP 5.2.11 웹서버를 갖추고 있지만, 기본 제공 웹 UI는 2011년 IE 시대에 제작되어 모바일·태블릿에서 사실상 사용할 수 없습니다.
+
+**LG NAS Mobile**은 구형 LG NAS의 웹 루트 하위(`/volume1/myweb/nas/`)에 직접 탑재되는 **초경량 PHP 5.2 호환 보안 백엔드 + 반응형 모바일/태블릿 UI + 네이티브 Android 앱(`.apk`)**으로, 외부 5G/LTE·카페 Wi-Fi에서도 **WireGuard VPN**을 통해 안전하고 쾌적하게 내 NAS의 사진·동영상·음악·문서를 관리할 수 있습니다.
+
+---
+
+## ✨ 주요 기능
+
+### 1. 🔒 보안 우선 설계
+- **실제 LG NAS 계정 실시간 인증**: 로컬 ProFTPD(`127.0.0.1:21`) 소켓 인증으로 로그인 (하드코딩된 비밀번호 없음)
+- **비로그인 전면 차단**: 로그인 전 모든 파일 API 호출은 `HTTP 401 Unauthorized` 반환
+- **다중 방어 계층**: HttpOnly 세션 쿠키, 모든 쓰기 작업 CSRF 토큰 검증, IP별 5회 로그인 실패 시 60초 잠금, `realpath()` 기반 `/mnt/disk/volume1`·`volume2` 경로 탈출 차단(`HTTP 403`)
+- **안전 삭제 모드**: 파일 삭제 기능은 기본 비활성화(OFF)되며 설정에서 명시적으로 켠 뒤 2단계 확인을 거쳐야 실행
+
+### 2. 📂 반응형 파일 · 미디어 탐색기
+- **태블릿 · 스마트폰 자동 레이아웃**: 태블릿 가로 화면(좌측 고정 사이드바 + 그리드 뷰) / 스마트폰(터치 최적화 하단 탭바)
+- **통합 폴더 탐색**: `volume1`과 `volume2`의 사용자 공유 폴더를 한눈에 탐색, 실시간 검색·종류별 필터(사진/동영상/음악/문서)·정렬·그리드/리스트 전환
+- **🖼 사진 썸네일 & 라이트박스**: PHP GD 자동 썸네일 캐시 + **2슬롯 순차 로딩 큐**(구형 단일 코어 ARMv5 CPU 과부하 방지) + 이전/다음 전체화면 뷰어
+- **🎬 동영상 · 🎵 음악 즉시 스트리밍**: HTTP `206 Partial Content` Range 스트리밍으로 대용량 MP4/MP3/FLAC 구간 탐색 지원
+- **⬆ 대용량 멀티 파일 업로드**: 실시간 `%` 진행 막대 (LG NAS PHP 최대 2GB 업로드 지원)
+
+### 3. 📊 충돌 없는 실시간 NAS 모니터링
+- LG NAS 관리자 웹(포트 8000)의 단일 세션과 **전혀 충돌하지 않도록** Linux `/proc/stat`, `/proc/meminfo`, `/proc/uptime`, `disk_free_space()`를 직접 읽어 3초 주기로 CPU·메모리 스파크라인 그래프와 2-Bay 볼륨 용량을 실시간 표시합니다.
+
+### 4. 📱 네이티브 Android 앱 (`LG_NAS_Mobile.apk`)
+- 주소창·브라우저 하단 바 없는 100% 풀스크린 네이티브 앱 (`com.lebi.lgnasmobile`, ~45 KB 초경량)
+- **2초 초고속 TCP 사전 검사 + 내부망/외부망 자동 전환** 및 **9초 무응답 워치독**(빈 흰 화면 프리징 차단)
+- 안드로이드 네이티브 갤러리/다중 파일 업로드(`onShowFileChooser`), `DownloadManager` 알림바 다운로드, 원클릭 **WireGuard VPN 앱 열기** 및 주소 설정 UI 내장
+
+---
+
+## 🧩 아키텍처 및 기술 스택
+
+| 구성요소 | 파일 | 역할 |
+| :--- | :--- | :--- |
+| **PHP 보안 API** | `api.php` | ProFTPD 인증, `session_write_close()` 락 해제, Range 스트리밍, GD 썸네일, gzip JSON, `/proc` 텔레메트리 |
+| **Gzip 셸 로더** | `index.php` | `ob_gzhandler`로 `index.html`을 ~13 KB로 압축 전송 (모바일 5G 로딩 4배 가속) |
+| **모바일/태블릿 UI** | `index.html`, `manifest.json`, `sw.js` | 제로 의존성 반응형 SPA, 2슬롯 썸네일 큐, 미디어 플레이어, XHR 업로드, 다크/라이트 모드 |
+| **APK 배포 엔드포인트** | `download_apk.php` | `application/vnd.android.package-archive` 헤더로 모바일 브라우저 즉시 다운로드 지원 |
+| **네이티브 Android 앱** | `android/src/.../MainActivity.java`, `android/build_apk.py` | Android SDK 35 + JDK 21 기반 제로-Gradle 초경량 APK 빌드 및 v2/v3 서명 |
+
+---
+
+## 📦 NAS 배포 및 안드로이드 앱 빌드 방법
+
+### 1. LG NAS 웹서버 배포
+`api.php`, `index.php`, `index.html`, `manifest.json`, `sw.js`, `download_apk.php`, `icon-192.png`, `icon-512.png` 파일을 LG NAS의 `/volume1/myweb/nas/` 폴더에 업로드합니다.
+- 집 내부망 접속: `http://<NAS_내부_IP>/nas/` (예: `http://192.168.0.100/nas/`)
+
+### 2. 안드로이드 전용 앱 (`.apk`) 직접 빌드
+JDK 11+ 및 Android SDK(`platforms/android-35`, `build-tools/35.0.0`), Python Pillow가 설치된 PC에서 실행합니다.
+
+```powershell
+# (선택) 서명 키 비밀번호를 환경변수로 지정
+$env:LGNAS_KS_PASS = "your-keystore-password"
+$env:LGNAS_KEY_PASS = "your-key-password"
+
+# 초경량 서명 APK 빌드 (Gradle 불필요)
+python android/build_apk.py
+```
+
+생성된 `LG_NAS_Mobile.apk`를 `/volume1/myweb/nas/LG_NAS_Mobile.apk`에 함께 올리면 모바일 웹 화면의 **[⚙ 설정] → [📲 안드로이드 전용 앱 설치]** 버튼으로 바로 설치할 수 있습니다.
+
+---
+
+## 🔐 안전한 외부 접속 가이드 (ipTIME WireGuard VPN 권장)
+
+보안 업데이트가 종료된 구형 LG NAS는 포트포워딩으로 외부에 직접 노출하지 않고 **공유기 WireGuard VPN**을 사용하는 것을 강력히 권장합니다.
+
+1. **공유기 DDNS 등록**: ipTIME `[특수 기능 → DDNS 설정]`에서 무료 DDNS 도메인 등록
+2. **WireGuard 서버 설정**: ipTIME `[VPN 설정 → WireGuard 서버 설정]`에서 서버 실행
+   - **⭐ 필수**: **`VPN 내부 통신` → `NAT 켜짐`** 설정 *(NAT 꺼짐 상태에서는 구형 LG NAS가 VPN 대역 IP와 라우팅/방화벽 충돌을 일으킬 수 있음)*
+   - **기기별 피어 1개씩 따로 생성** (예: `Phone`, `Tablet`, `ExternalPC`) — 같은 피어를 여러 기기가 동시에 켜면 연결이 끊어집니다.
+3. **모바일(5G/LTE) WireGuard 클라이언트 핵심 설정**:
+   - `[인터페이스] MTU`: **`1280`** *(한국 5G/LTE 망의 MTU 블랙홀 현상 방지)*
+   - `[피어] 허용된 IP (AllowedIPs)`: **`192.168.0.0/24`** *(분할 터널링 — 일반 앱은 5G 직통 유지, NAS 트래픽만 VPN 경유)*
+   - `[피어] 지속적 연결 유지 (PersistentKeepalive)`: **`25`**
+4. **⭐ ipTIME 인텔 칩셋 공유기(예: AX3004ITL)에서 내부 NAS 접속만 40초 이상 멈추는 경우**:
+   - 공유기 자체(`192.168.0.1`)는 바로 열리는데 내부 NAS(`192.168.0.x`)만 14KB 부근에서 멈추거나 40초 지연된다면 **하드웨어 NAT 가속(HWNAT)과 WireGuard LAN 포워딩 충돌**입니다.
+   - ipTIME **`[고급 설정 → 트래픽 관리 → QoS 설정]`**에서 **QoS 동작 설정을 `실행`**(회선 속도 최대치 입력, 제한 규칙 없음)으로 적용하면 하드웨어 NAT 가속이 소프트웨어 NAT로 안전하게 전환되며 1초 이내 초고속 접속이 복구됩니다.
+5. **사용 팁**:
+   - **집 Wi-Fi일 때**: WireGuard **OFF** → 내부 IP 그대로 초고속 접속
+   - **외부(5G/LTE · 카페 · 회사)일 때**: WireGuard **ON** → 집과 똑같은 내부 IP 주소 그대로 안전 접속
+
+---
+
+## 📜 버전별 업데이트 내역 (Changelog)
+
+### `v1.0.0` — LG NAS Mobile PWA 최초 개발 및 NAS 탑재
+- **[신규]** PHP 5.2.11 호환 보안 API 백엔드(`api.php`) 구현: 로컬 ProFTPD(`127.0.0.1:21`) 실시간 인증, HttpOnly 세션, CSRF 토큰, 브루트포스 5회 잠금, `realpath()` 볼륨 샌드박스
+- **[신규]** 반응형 모바일·태블릿 웹앱(`index.html`, `manifest.json`, `sw.js`) 구현: `volume1`/`volume2` 통합 탐색, 검색·필터·정렬, GD 사진 썸네일 및 라이트박스, HTTP `206` Range 동영상/음악 스트리밍, 최대 2GB 멀티 업로드, `/proc` 기반 무충돌 실시간 NAS 상태 그래프
+
+### `v1.0.1` — 모바일 세션 락 해제 · 절대 경로 · 타임아웃 안전망
+- **[수정]** PHP `session_start()` 파일 잠금으로 인한 모바일/설치형 웹앱 동시 요청 교착(프리징) 해결 → 모든 읽기 API(`me`, `ls`, `thumb`, `stream`, `stats`)에 인증 직후 `session_write_close()` 적용
+- **[개선]** `manifest.json` 및 모든 프런트엔드 API 호출을 절대 경로(`/nas/...`)로 통일, `sw.js v2` 패스스루 전환, `AbortController` 기반 6~9초 요청 타임아웃 및 재시도 UI 추가
+- **[수정]** 대시보드 링크(`Lebi SPACE`)가 새 탭(`/index.html`)으로 열리도록 수정해 모바일 앱 범위 이탈 프리징 방지
+
+### `v1.0.2` — Gzip 압축 전송(4배 가속) & 로그인 안정화
+- **[개선]** `index.php` 및 `api.php`에 `ob_gzhandler` gzip 압축 적용 → 초기 화면 전송 용량을 ~48 KB에서 ~13 KB로 약 4배 절감
+- **[수정]** NAS HDD 절전 복귀 시 간헐적 로그인 401 오류 방지를 위해 `verify_nas_login` 소켓 타임아웃(8초) 및 1회 자동 재시도 추가
+
+### `v1.1.0` — 네이티브 Android 전용 앱 (`LG_NAS_Mobile.apk`) 출시 & 썸네일 큐 최적화
+- **[신규]** Android SDK 35 + JDK 21 기반 제로-Gradle 초경량 네이티브 앱(`android/src/.../MainActivity.java`, `build_apk.py`, `download_apk.php`) 구현
+  - 2초 초고속 TCP 사전 검사(내부망 → 외부 예비 주소 자동 전환) 및 브랜드 로딩 스플래시
+  - 9초 무응답 워치독(빈 흰 화면 차단) + 원클릭 `[🔄 다시 연결]`, `[🔑 WireGuard 열기]`, `[⚙ 주소 설정]` 복구 화면
+  - Android 15 상단 상태바 여백(`fitsSystemWindows`), 네이티브 다중 파일 업로드 및 `DownloadManager` 다운로드, `@JavascriptInterface` 앱 내 설정 연동
+- **[개선]** 사진 다량 폴더에서 구형 LG NAS 단일 코어 CPU 과부하를 방지하기 위해 **2슬롯 순차 썸네일 로딩 큐(`startThumbQueue`)** 도입
+- **[문서]** ipTIME WireGuard VPN 실전 트러블슈팅(`NAT 켜짐`, `MTU 1280`, `QoS` 하드웨어 NAT 충돌 해결) 가이드 완비
+
+---
+
+## 📄 라이선스
+본 프로젝트는 [MIT License](LICENSE)를 따릅니다.

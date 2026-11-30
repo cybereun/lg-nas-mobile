@@ -1,0 +1,9 @@
+# Signing keys & local build outputs
+*.keystore
+*.jks
+*.apk
+android/work/
+__pycache__/
+*.pyc
+.DS_Store
+Thumbs.db
