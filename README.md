@@ -142,6 +142,16 @@ python android/build_apk.py
 - **[수정]** 스트리밍 응답(`a=stream`)에서 한글 UTF-8 파일명이 담긴 `Content-Disposition` 헤더가 Android MediaPlayer 파싱 오류를 유발하던 문제 제거 (`download` 시에만 ASCII 폴백 + RFC 5987 `filename*=UTF-8''...` 적용)
 - **[개선]** 바이너리 스트리밍 시작 전 PHP 출력 버퍼(`ob_end_clean`) 초기화, `HEAD` 및 접미사 Range(`bytes=-N`) 요청 지원, 미디어 플레이어 실시간 버퍼링/오류 상태 표시 및 창 닫기 시 오디오 백그라운드 누수 차단(`stopActiveMedia`)
 
+### `v1.1.2` — 실시간 1 MB 네트워크 속도 진단 & 1 MB 분할 Range 스트리밍
+- **[신규]** `api.php?a=speedtest` 엔드포인트 및 `[📊 NAS 상태]` 탭 내 **`⚡ 1MB 속도 측정`** 도구 추가 (Wi-Fi · 5G · VPN 실제 처리량 `Mbps` 즉시 진단)
+- **[개선]** `api.php`에서 끝 범위가 비어 있는 스트리밍 요청(`Range: bytes=0-`)을 1 MB 단위로 분할 응답하여 모바일 동영상·음원 초기 응답 속도 향상
+- **[개선]** `index.php`에 `Cache-Control: no-store, max-age=0` 강제 적용 및 메모리 버퍼 기반 폴백 오디오 재생(`loadAudioViaFetch`) 추가
+
+### `v1.2.0` — 대기 0초 즉시 실시간 MP3 스트리밍 · 자동 연속재생 · 외부 접속 보안 강화
+- **[개선]** MP3/오디오 기본 재생을 **즉시 실시간 스트리밍(`startRealtimeAudio`, 저장공간 0 MB)**으로 전환하고, 직접 스트리밍 오류/지연 시에만 자동으로 메모리 버퍼 모드로 폴백하는 이중 안전망 구현
+- **[신규]** 오디오 재생 완료 시 폴더 내 다음 음악 파일로 자동 전환되는 **연속 재생(`playNextAudioIfAvailable`)** 추가
+- **[보안]** 외부 비표준 포트포워딩 운영 환경을 고려해 로그인 5회 실패 시 잠금 시간을 **15분(900초)**으로 강화하고, `X-Content-Type-Options: nosniff`, `X-Frame-Options: SAMEORIGIN`, `Referrer-Policy: no-referrer` 보안 헤더 및 검색엔진 차단용 `robots.txt` 추가
+
 ---
 
 ## 📄 라이선스

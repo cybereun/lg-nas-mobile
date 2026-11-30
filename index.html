@@ -661,6 +661,16 @@
             <h3>💾 2-Bay 디스크 볼륨 용량</h3>
             <div id="st-volumes">불러오는 중...</div>
           </div>
+
+          <div class="card">
+            <div style="display:flex; align-items:center; justify-content:space-between; gap:8px; flex-wrap:wrap; margin-bottom:8px;">
+              <h3 style="margin:0;">⚡ 네트워크(Wi-Fi / 5G VPN) 속도 진단</h3>
+              <button id="btn-speedtest" class="btn btn-primary" onclick="runSpeedTest()">▶ 1MB 속도 측정</button>
+            </div>
+            <div id="speedtest-out" style="font-size:13px; color:var(--muted); line-height:1.6;">
+              버튼을 누르면 현재 휴대폰 ↔ LG NAS 간 실제 다운로드 속도와 패킷 끊김 여부를 즉시 측정합니다. <span style="opacity:0.7;">(UI v1.2.0)</span>
+            </div>
+          </div>
         </div>
       </section>
 
@@ -680,6 +690,7 @@
               <button id="btn-native-addr" class="btn btn-primary hidden" onclick="window.LGNasApp && window.LGNasApp.openAddressSettings()">⚙ 내부/외부 주소 설정</button>
               <button id="btn-native-wg" class="btn hidden" onclick="window.LGNasApp && window.LGNasApp.openWireGuard()">🔑 WireGuard 열기</button>
               <a href="/index.html" target="_blank" rel="noopener" class="btn" style="text-decoration:none;">🌌 Lebi SPACE 대시보드 열기</a>
+              <button class="btn" onclick="location.reload()">🔄 화면 최신화 (v1.2.0)</button>
             </div>
             <p id="apk-card-note" style="font-size:11px; color:var(--muted); margin:10px 0 0; line-height:1.5;">
               ※ 다운로드 후 알림창의 <code>LG_NAS_Mobile.apk</code>를 터치해 <strong>[설치]</strong>를 눌러 주세요. (최초 1회 "출처를 알 수 없는 앱 설치 허용" 필요)
@@ -1111,7 +1122,23 @@ function downloadItem(idx) {
   window.location.href = mediaUrl('download', it.path);
 }
 
+let _mediaAbort = null;
+let _mediaBlobUrl = null;
+let _mediaFallbackTimer = null;
+
 function stopActiveMedia() {
+  if (_mediaFallbackTimer) {
+    clearTimeout(_mediaFallbackTimer);
+    _mediaFallbackTimer = null;
+  }
+  if (_mediaAbort) {
+    try { _mediaAbort.abort(); } catch (e) {}
+    _mediaAbort = null;
+  }
+  if (_mediaBlobUrl) {
+    try { URL.revokeObjectURL(_mediaBlobUrl); } catch (e) {}
+    _mediaBlobUrl = null;
+  }
   const body = $('pv-body');
   if (!body) return;
   body.querySelectorAll('audio, video').forEach((el) => {
@@ -1144,18 +1171,22 @@ async function renderPreviewCurrent() {
     body.innerHTML = `<img src="${streamUrl}" alt="${escHtml(it.name)}" />`;
   } else if (it.kind === 'video') {
     body.innerHTML = `<div style="width:100%; text-align:center;">
-      <video id="pv-media" controls autoplay playsinline preload="auto" src="${streamUrl}"></video>
-      <div id="pv-media-status" style="font-size:12px; color:#94A3B8; margin-top:8px;">동영상 스트리밍 불러오는 중...</div>
+      <video id="pv-media" controls autoplay playsinline preload="metadata" src="${streamUrl}"></video>
+      <div id="pv-media-status" style="font-size:12px; color:#94A3B8; margin-top:8px;">동영상 실시간 스트리밍 연결 중... (v1.2.0)</div>
     </div>`;
     bindMediaStatus($('pv-media'), $('pv-media-status'), '동영상');
   } else if (it.kind === 'audio') {
-    body.innerHTML = `<div style="text-align:center; color:#fff; width:100%; padding:24px;">
-      <div style="font-size:48px; margin-bottom:14px;">🎵</div>
-      <div style="font-weight:700; margin-bottom:14px;">${escHtml(it.name)}</div>
-      <audio id="pv-media" controls autoplay preload="auto" style="width:100%; max-width:380px;" src="${streamUrl}"></audio>
-      <div id="pv-media-status" style="font-size:12px; color:#94A3B8; margin-top:10px;">오디오 스트리밍 연결 중...</div>
+    body.innerHTML = `<div style="text-align:center; color:#fff; width:100%; padding:20px 16px;">
+      <div style="font-size:46px; margin-bottom:10px;">🎵</div>
+      <div style="font-weight:700; margin-bottom:12px; word-break:break-word;">${escHtml(it.name)}</div>
+      <audio id="pv-media" controls autoplay preload="auto" style="width:100%; max-width:380px;"></audio>
+      <div id="pv-audio-bar-wrap" style="display:none; max-width:380px; margin:12px auto 6px; background:rgba(255,255,255,0.12); height:6px; border-radius:99px; overflow:hidden;">
+        <div id="pv-audio-bar" style="width:0%; height:100%; background:#F43F5E; transition:width 0.12s linear;"></div>
+      </div>
+      <div id="pv-media-status" style="font-size:12px; color:#CBD5E1; margin-top:8px; line-height:1.5;">🎵 실시간 스트리밍 연결 중... (v1.2.0)</div>
+      <div id="pv-media-actions" style="margin-top:10px; display:flex; justify-content:center; gap:8px; flex-wrap:wrap;"></div>
     </div>`;
-    bindMediaStatus($('pv-media'), $('pv-media-status'), '오디오');
+    startRealtimeAudio(it, streamUrl);
   } else if (ext === 'pdf') {
     body.innerHTML = `<iframe src="${streamUrl}"></iframe>`;
   } else if (['txt', 'md', 'json', 'csv', 'log', 'xml', 'html'].includes(ext) && it.size < 1024 * 1024) {
@@ -1175,13 +1206,223 @@ async function renderPreviewCurrent() {
   }
 }
 
+function playNextAudioIfAvailable() {
+  for (let i = state.previewIdx + 1; i < state.previewList.length; i++) {
+    if (state.previewList[i] && state.previewList[i].kind === 'audio') {
+      state.previewIdx = i;
+      renderPreviewCurrent();
+      return;
+    }
+  }
+}
+
+function startRealtimeAudio(it, streamUrl) {
+  const audioEl = $('pv-media');
+  const statusEl = $('pv-media-status');
+  const actEl = $('pv-media-actions');
+  if (!audioEl || !statusEl) return;
+
+  let switchedToFallback = false;
+  const switchToFallback = (reason) => {
+    if (switchedToFallback) return;
+    switchedToFallback = true;
+    if (_mediaFallbackTimer) { clearTimeout(_mediaFallbackTimer); _mediaFallbackTimer = null; }
+    try { audioEl.pause(); audioEl.removeAttribute('src'); audioEl.load(); } catch (e) {}
+    const barWrap = $('pv-audio-bar-wrap');
+    if (barWrap) barWrap.style.display = 'block';
+    statusEl.style.color = '#FCD34D';
+    statusEl.textContent = `${reason} → 안정 메모리 버퍼 모드로 전환 중...`;
+    loadAudioViaFetch(it, streamUrl);
+  };
+
+  audioEl.addEventListener('canplay', () => {
+    if (switchedToFallback) return;
+    if (_mediaFallbackTimer) { clearTimeout(_mediaFallbackTimer); _mediaFallbackTimer = null; }
+    statusEl.style.color = '#86EFAC';
+    statusEl.textContent = '▶ 실시간 스트리밍 재생 준비 완료 (저장공간 0 MB · 자동 연속재생)';
+  });
+  audioEl.addEventListener('playing', () => {
+    if (switchedToFallback) return;
+    if (_mediaFallbackTimer) { clearTimeout(_mediaFallbackTimer); _mediaFallbackTimer = null; }
+    statusEl.style.color = '#86EFAC';
+    statusEl.textContent = '🎵 실시간 스트리밍 재생 중 (저장공간 0 MB)';
+  });
+  audioEl.addEventListener('waiting', () => {
+    if (!switchedToFallback) {
+      statusEl.style.color = '#CBD5E1';
+      statusEl.textContent = '⏳ 스트리밍 버퍼링 중...';
+    }
+  });
+  audioEl.addEventListener('ended', () => {
+    playNextAudioIfAvailable();
+  });
+  audioEl.addEventListener('error', () => {
+    if (!switchedToFallback) {
+      switchToFallback('직접 스트리밍 오류');
+    }
+  });
+
+  if (actEl) {
+    actEl.innerHTML = `<button class="btn" style="padding:5px 11px; font-size:12px;" id="btn-audio-buf">⚡ 버퍼 모드로 재생</button>`;
+    const bufBtn = $('btn-audio-buf');
+    if (bufBtn) bufBtn.onclick = () => switchToFallback('사용자 선택');
+  }
+
+  audioEl.src = streamUrl;
+  audioEl.play().catch(() => {});
+
+  // Auto-fallback only if direct real-time stream fails to get metadata within 6 seconds
+  _mediaFallbackTimer = setTimeout(() => {
+    if (!switchedToFallback && audioEl.readyState < 2) {
+      switchToFallback('스트리밍 응답 지연');
+    }
+  }, 6000);
+}
+
+async function loadAudioViaFetch(it, streamUrl) {
+  const audioEl = $('pv-media');
+  const statusEl = $('pv-media-status');
+  const barEl = $('pv-audio-bar');
+  const barWrap = $('pv-audio-bar-wrap');
+  const actEl = $('pv-media-actions');
+  if (!audioEl || !statusEl) return;
+
+  // For huge audio files (> 35 MB), use direct streaming
+  if ((it.size || 0) > 35 * 1024 * 1024) {
+    if (barWrap) barWrap.style.display = 'none';
+    statusEl.textContent = '대용량 오디오 직접 스트리밍 연결 중...';
+    audioEl.src = streamUrl;
+    bindMediaStatus(audioEl, statusEl, '오디오');
+    audioEl.play().catch(() => {});
+    return;
+  }
+
+  const ctrl = (typeof AbortController !== 'undefined') ? new AbortController() : null;
+  _mediaAbort = ctrl;
+  const t0 = performance.now();
+  let received = 0;
+  let lastProgressAt = t0;
+  let httpStatus = 0;
+
+  const stallTimer = setInterval(() => {
+    if (_mediaAbort !== ctrl) { clearInterval(stallTimer); return; }
+    const idleSec = (performance.now() - lastProgressAt) / 1000;
+    if (idleSec >= 6) {
+      statusEl.style.color = '#FCD34D';
+      statusEl.textContent = `⚠ 수신 지연/멈춤 감지 (${fmtBytes(received)} / ${fmtBytes(it.size)} · HTTP ${httpStatus || '대기'} · ${idleSec.toFixed(0)}초 정체)`;
+    }
+  }, 1500);
+
+  try {
+    statusEl.textContent = `⚡ 음원 수신 중... 0 B / ${fmtBytes(it.size)}`;
+    const res = await fetch(streamUrl, {
+      credentials: 'same-origin',
+      cache: 'no-store',
+      signal: ctrl ? ctrl.signal : undefined
+    });
+    httpStatus = res.status;
+    if (!res.ok) {
+      throw new Error(`HTTP ${res.status}`);
+    }
+    const total = Number(res.headers.get('Content-Length') || it.size || 0);
+    const mime = res.headers.get('Content-Type') || 'audio/mpeg';
+    const chunks = [];
+
+    if (res.body && res.body.getReader) {
+      const reader = res.body.getReader();
+      let lastUi = 0;
+      while (true) {
+        const { done, value } = await reader.read();
+        if (done) break;
+        if (_mediaAbort !== ctrl) return;
+        chunks.push(value);
+        received += value.byteLength;
+        lastProgressAt = performance.now();
+        const now = lastProgressAt;
+        if (now - lastUi >= 120 || received >= total) {
+          lastUi = now;
+          const pct = total > 0 ? Math.min(100, Math.round((received / total) * 100)) : 50;
+          const sec = Math.max(0.05, (now - t0) / 1000);
+          const mbps = ((received * 8) / sec / 1e6).toFixed(1);
+          if (barEl) barEl.style.width = pct + '%';
+          statusEl.style.color = '#CBD5E1';
+          statusEl.textContent = `⚡ 수신 중... ${fmtBytes(received)} / ${fmtBytes(total)} (${pct}% · ${mbps} Mbps)`;
+        }
+      }
+    } else {
+      const buf = await res.arrayBuffer();
+      received = buf.byteLength;
+      chunks.push(buf);
+    }
+
+    clearInterval(stallTimer);
+    if (_mediaAbort !== ctrl) return;
+
+    const blob = new Blob(chunks, { type: mime });
+    _mediaBlobUrl = URL.createObjectURL(blob);
+    audioEl.src = _mediaBlobUrl;
+    if (barEl) barEl.style.width = '100%';
+    if (barWrap) barWrap.style.display = 'none';
+
+    const elapsed = Math.max(0.05, (performance.now() - t0) / 1000);
+    const mbps = ((received * 8) / elapsed / 1e6).toFixed(1);
+    statusEl.style.color = '#86EFAC';
+    statusEl.textContent = `✅ 재생 준비 완료 (${fmtBytes(received)} · ${elapsed.toFixed(1)}초 · ${mbps} Mbps)`;
+    bindMediaStatus(audioEl, statusEl, '오디오');
+    audioEl.play().catch(() => {
+      statusEl.textContent = `✅ 준비 완료 (${fmtBytes(received)} · ${mbps} Mbps) — ▶ 재생 버튼을 눌러 주세요`;
+    });
+  } catch (err) {
+    clearInterval(stallTimer);
+    if (err && err.name === 'AbortError') return;
+    statusEl.style.color = '#FCA5A5';
+    statusEl.textContent = `❌ 수신 실패: ${err.message || err} (받은 용량: ${fmtBytes(received)} / ${fmtBytes(it.size)})`;
+    if (actEl) {
+      actEl.innerHTML = `<button class="btn" style="padding:6px 12px; font-size:12px;" onclick="renderPreviewCurrent()">🔄 다시 시도</button>`;
+    }
+  }
+}
+
+async function runSpeedTest() {
+  const btn = $('btn-speedtest');
+  const out = $('speedtest-out');
+  if (!btn || !out) return;
+  btn.disabled = true;
+  out.style.color = 'var(--muted)';
+  out.textContent = '1 MB 테스트 데이터 수신 중...';
+  const t0 = performance.now();
+  let got = 0;
+  try {
+    const res = await fetchWithTimeout(API_BASE + '?a=speedtest&kb=1024', {}, 15000);
+    if (!res.ok) throw new Error('HTTP ' + res.status);
+    if (res.body && res.body.getReader) {
+      const reader = res.body.getReader();
+      while (true) {
+        const { done, value } = await reader.read();
+        if (done) break;
+        got += value.byteLength;
+        const sec = Math.max(0.05, (performance.now() - t0) / 1000);
+        out.textContent = `수신 중: ${fmtBytes(got)} / 1.00 MB (${((got * 8) / sec / 1e6).toFixed(1)} Mbps)...`;
+      }
+    } else {
+      const b = await res.arrayBuffer();
+      got = b.byteLength;
+    }
+    const elapsed = Math.max(0.01, (performance.now() - t0) / 1000);
+    const mbps = ((got * 8) / elapsed / 1e6).toFixed(1);
+    const mbs = (got / elapsed / (1024 * 1024)).toFixed(2);
+    out.style.color = 'var(--ok)';
+    out.innerHTML = `<strong>✅ 측정 완료: ${mbps} Mbps (${mbs} MB/s)</strong> · 1 MB 수신에 ${elapsed.toFixed(2)}초 소요`;
+  } catch (e) {
+    out.style.color = 'var(--danger)';
+    out.textContent = `❌ 속도 측정 실패 (${fmtBytes(got)} 수신 후 중단): ${e.message || e}`;
+  } finally {
+    btn.disabled = false;
+  }
+}
+
 function bindMediaStatus(mediaEl, statusEl, label) {
   if (!mediaEl || !statusEl) return;
-  const clear = () => { statusEl.textContent = ''; };
-  mediaEl.addEventListener('loadedmetadata', () => { statusEl.textContent = '재생 준비 완료'; });
-  mediaEl.addEventListener('canplay', clear);
-  mediaEl.addEventListener('playing', clear);
-  mediaEl.addEventListener('waiting', () => { statusEl.textContent = '버퍼링 중...'; });
   mediaEl.addEventListener('error', () => {
     const code = mediaEl.error ? mediaEl.error.code : 0;
     statusEl.style.color = '#FCA5A5';

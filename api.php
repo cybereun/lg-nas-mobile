@@ -30,6 +30,10 @@ if (!$skip_session) {
     session_start();
 }
 
+header('X-Content-Type-Options: nosniff');
+header('X-Frame-Options: SAMEORIGIN');
+header('Referrer-Policy: no-referrer');
+
 // Allowed volume roots on LG NAS NC5
 $VOL_ROOTS = array(
     'volume1' => '/mnt/disk/volume1',
@@ -84,7 +88,8 @@ function record_login_fail() {
     }
     $info['count'] = intval($info['count']) + 1;
     if ($info['count'] >= 5) {
-        $info['until'] = time() + 60;
+        // Hardened brute-force lockout (15 minutes) for external access safety
+        $info['until'] = time() + 900;
         $info['count'] = 0;
     }
     @file_put_contents($f, json_encode($info));
@@ -334,7 +339,12 @@ function stream_file_range($real_path, $download = false) {
             $end = ($size > 0) ? ($size - 1) : 0;
         } else {
             if ($m[1] !== '') $start = floatval($m[1]);
-            if ($m[2] !== '') $end = floatval($m[2]);
+            if ($m[2] !== '') {
+                $end = floatval($m[2]);
+            } elseif (!$download && $size > 2097152) {
+                // Cap open-ended Range (bytes=0-) chunks to 1 MB for instant mobile VPN playback
+                $end = min($size - 1, $start + 1048575);
+            }
         }
         if ($end >= $size) $end = $size - 1;
         if ($start > $end || $start < 0) {
@@ -467,7 +477,7 @@ if ($action === 'me') {
 
 if ($action === 'login') {
     if (!check_rate_limit()) {
-        json_out(array('ok' => false, 'error' => '로그인 시도가 너무 많습니다. 1분 후 다시 시도해 주세요.'), '429 Too Many Requests');
+        json_out(array('ok' => false, 'error' => '로그인 시도가 너무 많습니다. 보안을 위해 15분 후 다시 시도해 주세요.'), '429 Too Many Requests');
     }
     $user = isset($_POST['username']) ? trim($_POST['username']) : '';
     $pass = isset($_POST['password']) ? $_POST['password'] : '';
@@ -503,8 +513,8 @@ $is_media_action = in_array($action, array('stream', 'download', 'thumb'));
 require_auth($is_media_action);
 
 // Release PHP session file lock IMMEDIATELY for all read-only actions so concurrent
-// mobile/PWA requests (me, ls, thumb, stream, stats) NEVER deadlock on Apache 2.2!
-if (!$skip_session && in_array($action, array('ls', 'stream', 'download', 'thumb', 'stats'))) {
+// mobile/PWA requests (me, ls, thumb, stream, stats, speedtest) NEVER deadlock on Apache 2.2!
+if (!$skip_session && in_array($action, array('ls', 'stream', 'download', 'thumb', 'stats', 'speedtest'))) {
     session_write_close();
 }
 
@@ -779,6 +789,28 @@ if ($action === 'stats') {
         'volumes' => $vols,
         'nas_time' => date('Y-m-d H:i:s')
     ));
+}
+
+if ($action === 'speedtest') {
+    while (ob_get_level() > 0) {
+        @ob_end_clean();
+    }
+    $kb = isset($_GET['kb']) ? intval($_GET['kb']) : 1024;
+    if ($kb < 64) $kb = 64;
+    if ($kb > 4096) $kb = 4096;
+    $total = $kb * 1024;
+    header('Content-Type: application/octet-stream');
+    header('Content-Length: ' . $total);
+    header('Cache-Control: no-store, no-cache, must-revalidate');
+    $block = str_repeat('LGNAS0123456789ABCDEF0123456789A', 1024); // 32 KB
+    $rem = $total;
+    while ($rem > 0 && !connection_aborted()) {
+        $n = ($rem < 32768) ? $rem : 32768;
+        echo ($n === 32768) ? $block : substr($block, 0, $n);
+        @flush();
+        $rem -= $n;
+    }
+    exit;
 }
 
 json_out(array('ok' => false, 'error' => '알 수 없는 요청입니다.'), '400 Bad Request');
