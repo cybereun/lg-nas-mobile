@@ -19,7 +19,16 @@ error_reporting(0);
 @ini_set('session.cookie_httponly', '1');
 @ini_set('session.use_only_cookies', '1');
 session_name('LGNASMOB_SID');
-session_start();
+
+// For media endpoints authenticated via session-bound ?mt= token, avoid starting
+// a PHP session (prevents session file locks and avoids emitting a fresh empty
+// Set-Cookie header when Android WebView media pipeline omits cookies).
+$early_action = isset($_GET['a']) ? trim($_GET['a']) : '';
+$skip_session = in_array($early_action, array('stream', 'download', 'thumb'))
+    && isset($_GET['mt']) && preg_match('/^[a-f0-9]{32,64}$/', $_GET['mt']);
+if (!$skip_session) {
+    session_start();
+}
 
 // Allowed volume roots on LG NAS NC5
 $VOL_ROOTS = array(
@@ -141,14 +150,51 @@ function verify_nas_login($username, $password) {
     return false;
 }
 
+function mt_path($token) {
+    if (!preg_match('/^[a-f0-9]{32,64}$/', $token)) return '';
+    return '/tmp/lgnasmob_mt_' . $token . '.json';
+}
+
+function issue_media_token($user) {
+    $tok = sha1(uniqid(mt_rand(), true) . '|' . $user . '|' . microtime(true));
+    $p = mt_path($tok);
+    if ($p !== '') {
+        @file_put_contents($p, json_encode(array('user' => $user, 'exp' => time() + 43200)));
+    }
+    return $tok;
+}
+
+function revoke_media_token($tok) {
+    $p = mt_path($tok);
+    if ($p !== '' && file_exists($p)) @unlink($p);
+}
+
+function verify_media_token($tok) {
+    $p = mt_path($tok);
+    if ($p === '' || !is_file($p)) return false;
+    $info = @json_decode(@file_get_contents($p), true);
+    if (!is_array($info) || !isset($info['exp']) || $info['exp'] < time()) {
+        @unlink($p);
+        return false;
+    }
+    return true;
+}
+
 function is_authed() {
     return isset($_SESSION['lgnas_user']) && $_SESSION['lgnas_user'] !== '';
 }
 
-function require_auth() {
-    if (!is_authed()) {
-        json_out(array('ok' => false, 'auth' => false, 'error' => '로그인이 필요합니다.'), '401 Unauthorized');
+function require_auth($allow_media_token = false) {
+    global $skip_session;
+    if ($allow_media_token && isset($_GET['mt']) && verify_media_token($_GET['mt'])) {
+        return;
     }
+    if ($skip_session && isset($_COOKIE['LGNASMOB_SID'])) {
+        session_start();
+        $skip_session = false;
+    }
+    if (is_authed()) return;
+    json_out(array('ok' => false, 'auth' => false, 'error' => '로그인이 필요합니다.'), '401 Unauthorized');
 }
 
 function require_csrf() {
@@ -254,8 +300,11 @@ function stream_file_range($real_path, $download = false) {
         header('HTTP/1.1 404 Not Found');
         exit;
     }
-    // Release session lock immediately so other API calls work while streaming video!
-    session_write_close();
+    // Release session lock and clear any output buffers before binary streaming
+    @session_write_close();
+    while (ob_get_level() > 0) {
+        @ob_end_clean();
+    }
 
     $size = safe_filesize($real_path);
     $name = basename($real_path);
@@ -264,22 +313,29 @@ function stream_file_range($real_path, $download = false) {
 
     header('Content-Type: ' . $mime);
     header('Accept-Ranges: bytes');
+    header('Cache-Control: private, max-age=3600');
     if ($mtime) {
         header('Last-Modified: ' . gmdate('D, d M Y H:i:s', $mtime) . ' GMT');
     }
-    $enc_name = rawurlencode($name);
     if ($download) {
-        header('Content-Disposition: attachment; filename="' . str_replace('"', '', $name) . '"; filename*=UTF-8\'\'' . $enc_name);
-    } else {
-        header('Content-Disposition: inline; filename="' . str_replace('"', '', $name) . '"; filename*=UTF-8\'\'' . $enc_name);
+        $ext = pathinfo($name, PATHINFO_EXTENSION);
+        $ascii_fallback = 'download' . ($ext !== '' ? '.' . preg_replace('/[^a-zA-Z0-9]/', '', $ext) : '');
+        $enc_name = rawurlencode($name);
+        header('Content-Disposition: attachment; filename="' . $ascii_fallback . '"; filename*=UTF-8\'\'' . $enc_name);
     }
 
     $start = 0;
     $end = ($size > 0) ? ($size - 1) : 0;
 
     if (isset($_SERVER['HTTP_RANGE']) && preg_match('/bytes=(\d*)-(\d*)/', $_SERVER['HTTP_RANGE'], $m)) {
-        if ($m[1] !== '') $start = floatval($m[1]);
-        if ($m[2] !== '') $end = floatval($m[2]);
+        if ($m[1] === '' && $m[2] !== '') {
+            $suffix = floatval($m[2]);
+            $start = max(0, $size - $suffix);
+            $end = ($size > 0) ? ($size - 1) : 0;
+        } else {
+            if ($m[1] !== '') $start = floatval($m[1]);
+            if ($m[2] !== '') $end = floatval($m[2]);
+        }
         if ($end >= $size) $end = $size - 1;
         if ($start > $end || $start < 0) {
             header('HTTP/1.1 416 Requested Range Not Satisfiable');
@@ -295,13 +351,17 @@ function stream_file_range($real_path, $download = false) {
         header('Content-Length: ' . sprintf('%.0f', $length));
     }
 
+    if (isset($_SERVER['REQUEST_METHOD']) && strtoupper($_SERVER['REQUEST_METHOD']) === 'HEAD') {
+        exit;
+    }
+
     $fp = @fopen($real_path, 'rb');
     if (!$fp) exit;
     if ($start > 0) {
         @fseek($fp, intval($start));
     }
     $remaining = $length;
-    $buf_size = 65536;
+    $buf_size = 32768;
     while ($remaining > 0 && !feof($fp) && !connection_aborted()) {
         $read_len = ($remaining < $buf_size) ? intval($remaining) : $buf_size;
         $chunk = @fread($fp, $read_len);
@@ -385,14 +445,19 @@ if ($action === 'me') {
         if (!isset($_SESSION['csrf'])) {
             $_SESSION['csrf'] = sha1(uniqid(mt_rand(), true));
         }
+        if (!isset($_SESSION['mt']) || !verify_media_token($_SESSION['mt'])) {
+            $_SESSION['mt'] = issue_media_token($_SESSION['lgnas_user']);
+        }
         $u = $_SESSION['lgnas_user'];
         $c = $_SESSION['csrf'];
+        $mt = $_SESSION['mt'];
         session_write_close();
         json_out(array(
             'ok' => true,
             'auth' => true,
             'user' => $u,
             'csrf' => $c,
+            'mt' => $mt,
             'host' => @php_uname('n')
         ));
     }
@@ -411,11 +476,13 @@ if ($action === 'login') {
         @session_regenerate_id(true);
         $_SESSION['lgnas_user'] = $user;
         $_SESSION['csrf'] = sha1(uniqid(mt_rand(), true));
+        $_SESSION['mt'] = issue_media_token($user);
         json_out(array(
             'ok' => true,
             'auth' => true,
             'user' => $user,
-            'csrf' => $_SESSION['csrf']
+            'csrf' => $_SESSION['csrf'],
+            'mt' => $_SESSION['mt']
         ));
     }
     record_login_fail();
@@ -423,17 +490,21 @@ if ($action === 'login') {
 }
 
 if ($action === 'logout') {
+    if (isset($_SESSION['mt'])) {
+        revoke_media_token($_SESSION['mt']);
+    }
     $_SESSION = array();
     @session_destroy();
     json_out(array('ok' => true, 'auth' => false));
 }
 
 // All actions below require valid LG NAS authentication
-require_auth();
+$is_media_action = in_array($action, array('stream', 'download', 'thumb'));
+require_auth($is_media_action);
 
 // Release PHP session file lock IMMEDIATELY for all read-only actions so concurrent
 // mobile/PWA requests (me, ls, thumb, stream, stats) NEVER deadlock on Apache 2.2!
-if (in_array($action, array('ls', 'stream', 'download', 'thumb', 'stats'))) {
+if (!$skip_session && in_array($action, array('ls', 'stream', 'download', 'thumb', 'stats'))) {
     session_write_close();
 }
 
@@ -523,7 +594,6 @@ if ($action === 'thumb') {
         header('HTTP/1.1 404 Not Found');
         exit;
     }
-    session_write_close();
     $real = $resolved['real'];
     $ext = strtolower(pathinfo($real, PATHINFO_EXTENSION));
     $size = safe_filesize($real);

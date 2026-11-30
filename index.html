@@ -748,6 +748,7 @@
 const state = {
   user: '',
   csrf: '',
+  mt: '',
   tab: 'files',
   path: '/',
   items: [],
@@ -812,6 +813,12 @@ function applyTheme() {
 
 const API_BASE = '/nas/api.php';
 
+function mediaUrl(action, path) {
+  return API_BASE + '?a=' + encodeURIComponent(action)
+    + '&path=' + encodeURIComponent(path)
+    + (state.mt ? '&mt=' + encodeURIComponent(state.mt) : '');
+}
+
 async function fetchWithTimeout(url, opts, timeoutMs) {
   const ms = timeoutMs || 8000;
   const ctrl = (typeof AbortController !== 'undefined') ? new AbortController() : null;
@@ -869,6 +876,7 @@ function showLogin(errText) {
 function showApp(me) {
   state.user = me.user || '';
   state.csrf = me.csrf || '';
+  state.mt = me.mt || '';
   $('side-user').textContent = state.user;
   $('set-user').textContent = state.user;
   if (me.host) $('side-host').textContent = me.host + ' · NC5';
@@ -922,6 +930,7 @@ $('login-form').addEventListener('submit', async (e) => {
 
 async function doLogout() {
   try { await fetchWithTimeout(API_BASE + '?a=logout', {}, 4000); } catch (e) {}
+  state.mt = '';
   showLogin();
   showToast('로그아웃되었습니다.');
 }
@@ -1016,7 +1025,7 @@ function renderFiles() {
   if (state.viewMode === 'list') {
     box.innerHTML = '<div class="file-list">' + list.map((it, idx) => {
       const thumb = it.kind === 'image'
-        ? `<img class="q-thumb" data-src="/nas/api.php?a=thumb&path=${encodeURIComponent(it.path)}" alt="" />`
+        ? `<img class="q-thumb" data-src="${mediaUrl('thumb', it.path)}" alt="" />`
         : iconForKind(it.kind);
       const sub = it.is_dir
         ? `${it.volume ? it.volume + ' · ' : ''}${fmtDate(it.mtime)}`
@@ -1029,7 +1038,7 @@ function renderFiles() {
             <div class="list-sub">${escHtml(sub)}</div>
           </div>
           <div class="list-btns" onclick="event.stopPropagation()">
-            ${!it.is_dir ? `<a class="btn btn-ghost" style="padding:6px 10px; text-decoration:none;" href="/nas/api.php?a=download&path=${encodeURIComponent(it.path)}" download>⬇</a>` : ''}
+            ${!it.is_dir ? `<a class="btn btn-ghost" style="padding:6px 10px; text-decoration:none;" href="${mediaUrl('download', it.path)}" download>⬇</a>` : ''}
             ${state.path !== '/' ? `<button class="btn btn-ghost" style="padding:6px 10px;" onclick="onRenameItem(${idx})">✏</button>` : ''}
             ${state.allowDelete && state.path !== '/' ? `<button class="btn btn-danger" style="padding:6px 10px;" onclick="onDeleteItem(${idx})">🗑</button>` : ''}
           </div>
@@ -1038,7 +1047,7 @@ function renderFiles() {
   } else {
     box.innerHTML = '<div class="file-grid">' + list.map((it, idx) => {
       const thumb = it.kind === 'image'
-        ? `<img class="q-thumb" data-src="/nas/api.php?a=thumb&path=${encodeURIComponent(it.path)}" alt="" />`
+        ? `<img class="q-thumb" data-src="${mediaUrl('thumb', it.path)}" alt="" />`
         : iconForKind(it.kind);
       const volBadge = state.path === '/' && it.volume ? `<span class="badge-vol">${escHtml(it.volume)}</span>` : '';
       return `
@@ -1099,7 +1108,15 @@ function onItemClick(idx) {
 function downloadItem(idx) {
   const it = (state._rendered || [])[idx];
   if (!it) return;
-  window.location.href = '/nas/api.php?a=download&path=' + encodeURIComponent(it.path);
+  window.location.href = mediaUrl('download', it.path);
+}
+
+function stopActiveMedia() {
+  const body = $('pv-body');
+  if (!body) return;
+  body.querySelectorAll('audio, video').forEach((el) => {
+    try { el.pause(); el.removeAttribute('src'); el.load(); } catch (e) {}
+  });
 }
 
 // Preview / Streaming Lightbox
@@ -1113,25 +1130,32 @@ function openPreview(item) {
 async function renderPreviewCurrent() {
   const it = state.previewList[state.previewIdx];
   if (!it) return;
+  stopActiveMedia();
   $('pv-title').textContent = `${it.name} (${fmtBytes(it.size)})`;
-  $('pv-download').href = '/nas/api.php?a=download&path=' + encodeURIComponent(it.path);
+  $('pv-download').href = mediaUrl('download', it.path);
   $('pv-prev').disabled = state.previewIdx <= 0;
   $('pv-next').disabled = state.previewIdx >= state.previewList.length - 1;
 
-  const streamUrl = '/nas/api.php?a=stream&path=' + encodeURIComponent(it.path);
+  const streamUrl = mediaUrl('stream', it.path);
   const body = $('pv-body');
   const ext = (it.name.split('.').pop() || '').toLowerCase();
 
   if (it.kind === 'image') {
     body.innerHTML = `<img src="${streamUrl}" alt="${escHtml(it.name)}" />`;
   } else if (it.kind === 'video') {
-    body.innerHTML = `<video controls autoplay playsinline src="${streamUrl}"></video>`;
+    body.innerHTML = `<div style="width:100%; text-align:center;">
+      <video id="pv-media" controls autoplay playsinline preload="auto" src="${streamUrl}"></video>
+      <div id="pv-media-status" style="font-size:12px; color:#94A3B8; margin-top:8px;">동영상 스트리밍 불러오는 중...</div>
+    </div>`;
+    bindMediaStatus($('pv-media'), $('pv-media-status'), '동영상');
   } else if (it.kind === 'audio') {
     body.innerHTML = `<div style="text-align:center; color:#fff; width:100%; padding:24px;">
       <div style="font-size:48px; margin-bottom:14px;">🎵</div>
       <div style="font-weight:700; margin-bottom:14px;">${escHtml(it.name)}</div>
-      <audio controls autoplay src="${streamUrl}"></audio>
+      <audio id="pv-media" controls autoplay preload="auto" style="width:100%; max-width:380px;" src="${streamUrl}"></audio>
+      <div id="pv-media-status" style="font-size:12px; color:#94A3B8; margin-top:10px;">오디오 스트리밍 연결 중...</div>
     </div>`;
+    bindMediaStatus($('pv-media'), $('pv-media-status'), '오디오');
   } else if (ext === 'pdf') {
     body.innerHTML = `<iframe src="${streamUrl}"></iframe>`;
   } else if (['txt', 'md', 'json', 'csv', 'log', 'xml', 'html'].includes(ext) && it.size < 1024 * 1024) {
@@ -1151,7 +1175,22 @@ async function renderPreviewCurrent() {
   }
 }
 
+function bindMediaStatus(mediaEl, statusEl, label) {
+  if (!mediaEl || !statusEl) return;
+  const clear = () => { statusEl.textContent = ''; };
+  mediaEl.addEventListener('loadedmetadata', () => { statusEl.textContent = '재생 준비 완료'; });
+  mediaEl.addEventListener('canplay', clear);
+  mediaEl.addEventListener('playing', clear);
+  mediaEl.addEventListener('waiting', () => { statusEl.textContent = '버퍼링 중...'; });
+  mediaEl.addEventListener('error', () => {
+    const code = mediaEl.error ? mediaEl.error.code : 0;
+    statusEl.style.color = '#FCA5A5';
+    statusEl.textContent = `${label} 재생 오류 (코드 ${code}). 코덱 미지원 파일은 아래 [다운로드]로 재생해 주세요.`;
+  });
+}
+
 function closePreview() {
+  stopActiveMedia();
   $('pv-body').innerHTML = '';
   $('preview-modal').classList.add('hidden');
 }

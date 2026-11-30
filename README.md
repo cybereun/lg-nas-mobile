@@ -136,6 +136,12 @@ python android/build_apk.py
 - **[개선]** 사진 다량 폴더에서 구형 LG NAS 단일 코어 CPU 과부하를 방지하기 위해 **2슬롯 순차 썸네일 로딩 큐(`startThumbQueue`)** 도입
 - **[문서]** ipTIME WireGuard VPN 실전 트러블슈팅(`NAT 켜짐`, `MTU 1280`, `QoS` 하드웨어 NAT 충돌 해결) 가이드 완비
 
+### `v1.1.1` — Android WebView MP3/MP4 스트리밍 0:00 정지 버그 완전 해결
+- **[수정]** Android WebView 내장 `<audio>`/`<video>` 미디어 엔진이 `HttpOnly` 세션 쿠키를 Range 스트리밍 요청에 누락시켜 `401 Unauthorized`로 `0:00 / 0:00` 정지되던 근본 원인 해결
+  - 로그인/세션 확인(`login`/`me`) 시 세션 귀속 미디어 토큰(`mt`, 12시간 만료 · 로그아웃 시 즉시 폐기)을 발급하고, `stream`/`download`/`thumb` 요청이 `?mt=` 토큰으로 인증될 때는 PHP `session_start()`를 건너뛰어 세션 락과 불필요한 `Set-Cookie` 응답을 원천 차단
+- **[수정]** 스트리밍 응답(`a=stream`)에서 한글 UTF-8 파일명이 담긴 `Content-Disposition` 헤더가 Android MediaPlayer 파싱 오류를 유발하던 문제 제거 (`download` 시에만 ASCII 폴백 + RFC 5987 `filename*=UTF-8''...` 적용)
+- **[개선]** 바이너리 스트리밍 시작 전 PHP 출력 버퍼(`ob_end_clean`) 초기화, `HEAD` 및 접미사 Range(`bytes=-N`) 요청 지원, 미디어 플레이어 실시간 버퍼링/오류 상태 표시 및 창 닫기 시 오디오 백그라운드 누수 차단(`stopActiveMedia`)
+
 ---
 
 ## 📄 라이선스
